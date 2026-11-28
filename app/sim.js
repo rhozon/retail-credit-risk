@@ -9,7 +9,7 @@
   var LOC = PT ? 'pt-BR' : 'en-US';
   var COL = ['#0f766e', '#b45309', '#6d28d9', '#475569', '#be123c', '#0369a1'];
   var T = PT ? {
-    tabs: ['Escore e corte', 'Campeão x desafiante', 'Rejeitados', 'PD no tempo e LGD', 'Perda esperada', 'Capital', 'Estresse e monitoramento'],
+    tabs: ['Escore e corte', 'Campeão x desafiante', 'Rejeitados', 'PD no tempo e LGD', 'Perda esperada', 'Capital', 'Estresse e monitoramento', 'Sistema brasileiro (SCR.data)'],
     loading: 'Carregando...',
     cut: 'Corte (aprova a partir de, em pontos)', gain: 'Lucro de um bom pagador', loss: 'Perda com um mau pagador (em lucros de um bom)',
     appr: 'Aprovados', badA: 'Taxa de mau entre aprovados', profit: 'Lucro realizado', best: 'Corte de maior lucro', pts: 'pontos',
@@ -51,9 +51,17 @@
     monNote: 'Semáforo de estabilidade: PSI de 0,10 (amarelo) e 0,25 (vermelho). Calibração: amarelo acima de 10% de diferença relativa, vermelho acima de 20%. Os empréstimos de 2017-2018 ainda em curso não estão na base, por isso a taxa de mau cai no fim.',
     rjM: {'ignore rejects': 'ignorar os rejeitados', 'augmentation': 'aumento por pesos', 'parcelling': 'parcelamento', 'fuzzy augmentation': 'aumento difuso', 'Heckman selection': 'seleção de Heckman', 'all outcomes known (benchmark)': 'todos os desfechos conhecidos (referência)'},
     prodN: {cartao_rotativo_90: 'cartão, rotativo', pessoal_nao_consignado_90: 'crédito pessoal não consignado', pf_total_90: 'total pessoa física', veiculos_90: 'veículos'},
+    scrT: 'Crédito às pessoas físicas no Brasil, {m}', scrC: ['Carteira de pessoas físicas', 'Inadimplência (90+ dias)', 'Ativo problemático', 'Parcelas de 15 a 90 dias'],
+    scrM: 'Medida', scrMs: {inadimplencia: 'Inadimplência (90+ dias)', ativo_problematico: 'Ativo problemático', vencido_15_90: 'Parcelas vencidas de 15 a 90 dias'},
+    scrP: 'Por produto, mês a mês', scrS: 'Por tipo de instituição, {m}', scrI: 'Inadimplência por faixa de renda: {m} e cinco anos antes ({p})', scrU: 'Por estado, {m}',
+    scrUH: ['Estado', 'Carteira', 'Inadimplência', 'Ativo problemático'], scrSH: ['Instituição', 'Carteira', 'Inadimplência', 'Ativo problemático', '15 a 90 dias'],
+    scrNote: 'Fonte: SCR.data do Banco Central (ODbL), {n} meses de {a} a {b}, só pessoas físicas. Inadimplência: saldo das operações com alguma parcela em atraso acima de 90 dias sobre a carteira. Quebras de série declaradas na metodologia: até maio de 2016 entram operações acima de R$ 1.000, depois acima de R$ 200; a partir de 2025, ativo problemático é só o que a instituição classifica assim (Resolução CMN 4.966).',
+    scrChk: 'Conferência: a inadimplência do crédito pessoal não consignado no SCR.data e na série 21114 do SGS, usada no modelo satélite, tem correlação de {c} em {k} meses (médias de {x}% e {y}%).',
+    prodS: {card: 'Cartão de crédito', personal_non_payroll: 'Pessoal não consignado', payroll: 'Consignado', vehicles: 'Veículos', housing: 'Habitacional', overdraft: 'Cheque especial', rural: 'Rural', other: 'Outros'},
+    segS: {}, incS: {}, tn: 'tri',
     lights: 'Meses por semáforo', stab: 'Estabilidade', calib: 'Calibração', green: 'verde', amber: 'amarelo', red: 'vermelho'
   } : {
-    tabs: ['Score and cut-off', 'Champion and challenger', 'Rejected applicants', 'PD over time and LGD', 'Expected credit loss', 'Capital', 'Stress and monitoring'],
+    tabs: ['Score and cut-off', 'Champion and challenger', 'Rejected applicants', 'PD over time and LGD', 'Expected credit loss', 'Capital', 'Stress and monitoring', 'Brazilian system (SCR.data)'],
     loading: 'Loading...',
     cut: 'Cut-off (approve from, in points)', gain: 'Profit on a good loan', loss: 'Loss on a bad loan (in profits of a good one)',
     appr: 'Approved', badA: 'Bad rate among approved', profit: 'Realised profit', best: 'Most profitable cut-off', pts: 'points',
@@ -93,6 +101,15 @@
     satT: 'Brazilian 90+ delinquency: observed and fitted by the satellite model', prod: 'Product',
     psiT: 'Score stability by month of issue (PSI against 2007-2013)', calMT: 'Observed bad rate and mean PD by month of issue',
     monNote: 'Stability light: PSI 0.10 (amber) and 0.25 (red). Calibration: amber beyond a 10% relative gap, red beyond 20%. Loans issued in 2017-2018 that were still running are not in the source, so the bad rate falls at the end.',
+    scrT: 'Household credit in Brazil, {m}', scrC: ['Household credit', 'Delinquency (90+ days)', 'Problem assets', 'Instalments 15 to 90 days late'],
+    scrM: 'Measure', scrMs: {inadimplencia: 'Delinquency (90+ days)', ativo_problematico: 'Problem assets', vencido_15_90: 'Instalments 15 to 90 days late'},
+    scrP: 'By product, month by month', scrS: 'By type of institution, {m}', scrI: 'Delinquency by income band: {m} and five years earlier ({p})', scrU: 'By state, {m}',
+    scrUH: ['State', 'Portfolio', 'Delinquency', 'Problem assets'], scrSH: ['Institution', 'Portfolio', 'Delinquency', 'Problem assets', '15 to 90 days'],
+    scrNote: 'Source: Banco Central SCR.data (ODbL), {n} months from {a} to {b}, households only. Delinquency: balance of operations with an instalment more than 90 days late over the portfolio. Series breaks stated in the methodology: up to May 2016 operations above R$ 1,000, then above R$ 200; from 2025, problem assets are only those the institution classifies as such (CMN Resolution 4,966).',
+    scrChk: 'Check: delinquency on non-payroll personal loans in SCR.data and in SGS series 21114, used by the satellite model, correlate at {c} over {k} months (means {x}% and {y}%).',
+    prodS: {card: 'Credit card', personal_non_payroll: 'Personal, not payroll', payroll: 'Payroll loans', vehicles: 'Vehicles', housing: 'Housing', overdraft: 'Overdraft', rural: 'Rural', other: 'Other'},
+    segS: {'Banco': 'Banks', 'Cooperativa': 'Credit unions', 'Financeira': 'Finance companies', 'Fintech': 'Fintechs', 'Instituição de pagamento': 'Payment institutions', 'Desenvolvimento/Fomento': 'Development banks', 'Arrendamento': 'Leasing', 'Outros': 'Other'},
+    incS: {'Sem rendimento': 'No income', 'Até 1 salário mínimo': 'Up to 1 minimum wage', 'Mais de 1 a 2 salários mínimos': '1 to 2 minimum wages', 'Mais de 2 a 3 salários mínimos': '2 to 3', 'Mais de 3 a 5 salários mínimos': '3 to 5', 'Mais de 5 a 10 salários mínimos': '5 to 10', 'Mais de 10 a 20 salários mínimos': '10 to 20', 'Acima de 20 salários mínimos': 'Above 20'}, tn: 'tn',
     rjM: {}, prodN: {},
     lights: 'Months by light', stab: 'Stability', calib: 'Calibration', green: 'green', amber: 'amber', red: 'red'
   };
@@ -128,7 +145,7 @@
     var tabs = el('<div class="crr-tabs">' + T.tabs.map(function (t, i) { return '<button data-i="' + i + '">' + t + '</button>'; }).join('') + '</div>').firstChild;
     var body = document.createElement('div');
     root.appendChild(tabs); root.appendChild(body);
-    var fns = [tabCut, tabModels, tabReject, tabLife, tabEcl, tabCapital, tabStress];
+    var fns = [tabCut, tabModels, tabReject, tabLife, tabEcl, tabCapital, tabStress, tabScr];
     function show(i) {
       Object.keys(charts).forEach(function (k) { charts[k].destroy(); delete charts[k]; });
       [].forEach.call(tabs.children, function (b, j) { b.className = j === i ? 'on' : ''; });
@@ -353,5 +370,44 @@
       {label: T.obs, data: mo.observed, borderColor: COL[0], borderWidth: 2, pointRadius: 0},
       {label: T.pred, data: mo.predicted, borderColor: COL[1], borderWidth: 2, pointRadius: 0}]},
       options: {scales: {x: axis('', {ticks: {maxTicksLimit: 8}}), y: axis(T.obs, {ticks: {callback: function (v) { return pct(v, 0); }}})}}});
+  }
+  // 8. the Brazilian household credit system (SCR.data)
+  function tabScr(b) {
+    var S = D.scr;
+    if (!S) { b.innerHTML = '<p class="crr-note">n/a</p>'; return; }
+    var m = S.last_month.slice(0, 7), L = S.last, prods = Object.keys(S.by_product.inadimplencia);
+    var order = ['Sem rendimento', 'Até 1 salário mínimo', 'Mais de 1 a 2 salários mínimos', 'Mais de 2 a 3 salários mínimos', 'Mais de 3 a 5 salários mínimos',
+      'Mais de 5 a 10 salários mínimos', 'Mais de 10 a 20 salários mínimos', 'Acima de 20 salários mínimos'];
+    function brl(x) { return 'R$ ' + (x >= 1e12 ? fmt(x / 1e12, 2) + ' ' + T.tn : fmt(x / 1e9, 0) + (PT ? ' bi' : ' bn')); }
+    function band(o) { return T.incS[o] || o.replace(' salários mínimos', ' SM').replace(' salário mínimo', ' SM'); }
+    b.innerHTML = '<h4>' + sub(T.scrT, {m: m}) + '</h4><div class="crr-cards">' + card(T.scrC[0], brl(L.total.carteira_ativa)) + card(T.scrC[1], pct(L.total.inadimplencia, 2)) +
+      card(T.scrC[2], pct(L.total.ativo_problematico, 2)) + card(T.scrC[3], pct(L.total.vencido_15_90, 2)) + '</div>' +
+      '<h4>' + T.scrP + '</h4><div class="crr-ctls">' + sel('q-m', T.scrM, Object.keys(T.scrMs).map(function (k) { return [k, T.scrMs[k]]; })) + '</div>' + canvas('q-ts') +
+      '<h4>' + sub(T.scrS, {m: m}) + '</h4>' + table(T.scrSH, L.segment.slice().sort(function (x, y) { return y.carteira_ativa - x.carteira_ativa; }).map(function (r) {
+        return [T.segS[r.segmento] || r.segmento, brl(r.carteira_ativa), pct(r.inadimplencia, 2), pct(r.ativo_problematico, 2), pct(r.vencido_15_90, 2)]; })) +
+      '<h4>' + sub(T.scrI, {m: m, p: S.income_prev.month.slice(0, 7)}) + '</h4><div class="crr-ctls">' + sel('q-p', T.prod, prods.map(function (k) { return [k, T.prodS[k] || k]; })) + '</div>' + canvas('q-inc') +
+      '<h4>' + sub(T.scrU, {m: m}) + '</h4>' + table(T.scrUH, L.state.slice().sort(function (x, y) { return y.inadimplencia - x.inadimplencia; }).map(function (r) {
+        return [r.uf, brl(r.carteira_ativa), pct(r.inadimplencia, 2), pct(r.ativo_problematico, 2)]; })) +
+      '<p class="crr-note">' + sub(T.scrNote, {n: S.months, a: S.first_month.slice(0, 7), b: m}) + '</p>' +
+      (S.check_sgs_personal && S.check_sgs_personal.corr != null ? '<p class="crr-note">' + sub(T.scrChk, {c: fmt(S.check_sgs_personal.corr, 2), k: S.check_sgs_personal.months,
+        x: fmt(S.check_sgs_personal.mean_scr, 1), y: fmt(S.check_sgs_personal.mean_sgs, 1)}) + '</p>' : '');
+    $('q-p').value = 'card';
+    function ts() {
+      var k = $('q-m').value, ser = S.by_product[k];
+      chart('q-ts', {type: 'line', data: {labels: S.dates.map(function (d) { return d.slice(0, 7); }), datasets: prods.map(function (p, i) {
+        return {label: T.prodS[p] || p, data: ser[p], borderColor: COL[i % COL.length], borderDash: i >= COL.length ? [5, 3] : [], borderWidth: p === 'card' || p === 'personal_non_payroll' ? 2.5 : 1.5, pointRadius: 0}; })},
+        options: {scales: {x: axis('', {ticks: {maxTicksLimit: 8}}), y: axis(T.scrMs[k], {ticks: {callback: function (v) { return pct(v, 0); }}})}}});
+    }
+    function inc() {
+      var p = $('q-p').value, now = {}, prev = {};
+      L.income.forEach(function (r) { if (r.product === p) now[r.porte] = r.inadimplencia; });
+      S.income_prev.rows.forEach(function (r) { if (r.product === p) prev[r.porte] = r.inadimplencia; });
+      chart('q-inc', {type: 'bar', data: {labels: order.map(band), datasets: [
+        {label: S.income_prev.month.slice(0, 7), data: order.map(function (o) { return prev[o]; }), backgroundColor: COL[3], borderRadius: 3},
+        {label: m, data: order.map(function (o) { return now[o]; }), backgroundColor: COL[0], borderRadius: 3}]},
+        options: {scales: {x: {grid: {display: false}, ticks: {maxRotation: 60, minRotation: 30}}, y: axis(T.scrMs.inadimplencia, {ticks: {callback: function (v) { return pct(v, 0); }}})}}});
+    }
+    $('q-m').addEventListener('change', ts); $('q-p').addEventListener('change', inc);
+    ts(); inc();
   }
 })();

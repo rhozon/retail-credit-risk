@@ -3,17 +3,17 @@
     python -m crx.cli all --data ~/data/credit-retail          # raw/ must hold the downloaded files
     python -m crx.cli portfolio --data ~/data/credit-retail    # one step
 
-Steps: prep, scorecard (R), application, reject, behaviour, survival, macro, portfolio, monitor, site.
+Steps: prep, scorecard (R), application, reject, behaviour, survival, macro, scr, portfolio, monitor, site.
 """
 import argparse
 import json
 import subprocess
 from pathlib import Path
 
-from . import application, behaviour, macro, monitor, portfolio, prep, reject, survival
+from . import application, behaviour, macro, monitor, portfolio, prep, reject, scr, survival
 
 ROOT = Path(__file__).resolve().parents[1]
-STEPS = ["prep", "scorecard", "application", "reject", "behaviour", "survival", "macro", "portfolio", "monitor", "site"]
+STEPS = ["prep", "scorecard", "application", "reject", "behaviour", "survival", "macro", "scr", "portfolio", "monitor", "site"]
 
 
 def run_step(step: str, data: Path, out: Path) -> None:
@@ -38,6 +38,8 @@ def run_step(step: str, data: Path, out: Path) -> None:
         survival.run(work, out, data / "fred", raw, ROOT / "R")
     elif step == "macro":
         macro.run(raw, out)
+    elif step == "scr":
+        scr.run(raw, work, out)
     elif step == "portfolio":
         portfolio.run(work, out)
     elif step == "monitor":

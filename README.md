@@ -20,7 +20,10 @@ end and on public data, in R and Python:
    352, and three scenarios from a satellite model on Banco Central do Brasil data and the Focus survey.
 6. **Basel IRB capital** for retail, point in time against through the cycle, and a stress table.
 7. **Monitoring and serving.** A monthly report (PSI, CSI, calibration, traffic lights), a scoring API
-   with reason codes, and a model card.
+   with reason codes in a Docker image tested in CI, and a model card.
+8. **The Brazilian system as the reference.** SCR.data, every credit operation reported to the Banco
+   Central, aggregated in DuckDB from 171 monthly files: household delinquency and problem assets by product,
+   type of institution, income band and state, with the series breaks of the methodology.
 
 The page with the results and an app that runs in the browser:
 [rhozon.github.io/portfolio/retail-credit-risk.html](https://rhozon.github.io/portfolio/retail-credit-risk.html).
@@ -36,6 +39,7 @@ All public and downloaded by `tools/fetch_data.py`, with no account. Files stay 
 | [Lending Club loans for granting models](https://doi.org/10.5281/zenodo.11295916) (Ariza-Garzón et al., Zenodo) | 1,347,681 loans 2007-2018: scorecard, challenger, reject inference, monitoring, instalment book | CC BY 4.0, as declared by the uploaders; derived from a public copy of the Lending Club data |
 | [SBA 7(a) FOIA](https://data.sba.gov/dataset/7a-504-foia) (US Small Business Administration) | Term loans up to US$ 1 million, FY2000-2019: survival, charge-off amounts | US Government work |
 | Banco Central do Brasil: SGS and Focus | 90+ delinquency by product, Selic, IPCA, unemployment; market expectations for 2027 | ODbL |
+| [Banco Central do Brasil: SCR.data](https://dadosabertos.bcb.gov.br/dataset/scr_data), version 2 | Monthly credit by institution segment, product, income band and state, 2012-2026 | ODbL |
 | [FRED](https://fred.stlouisfed.org/) (Federal Reserve Bank of St. Louis) | Charge-off and delinquency rates on US cards and consumer loans | Public domain, cite FRED |
 | New York Fed Household Debt and Credit Report, 2026 Q3 | Flow into 90+ days delinquency by product | New York Fed Consumer Credit Panel / Equifax |
 
@@ -53,10 +57,11 @@ read. Sex, age and marital status never enter a model; they are used only in the
 | `crx/behaviour.py` | Behaviour score, Markov chain, CCF, fairness |
 | `crx/survival.py`, `R/survival.R`, `R/lgd.R` | Hazard model, Cox, cumulative incidence with payoff as a competing risk, LGD models, card LGD in aggregate |
 | `crx/macro.py` | Satellite model and scenarios |
+| `sql/scr_month.sql`, `crx/scr.py` | SCR.data: one month at a time in DuckDB, household credit by product group, segment, income band and state |
 | `crx/ecl.py`, `crx/portfolio.py` | Stages, lifetime ECL, BCB 352 floors, scenarios, SICR sensitivity, stress |
 | `crx/irb.py`, `R/irb.R` | Basel IRB retail formula (CRE31.14-31.16) |
 | `crx/monitor.py` | Monthly monitoring report |
-| `crx/api.py` | FastAPI `/score`: PD, points, band and three reasons |
+| `crx/api.py`, `Dockerfile` | FastAPI `/score`: PD, points, band and three reasons; a slim image with the scorecard table only |
 | `app/core.js` | The app's calculations in JavaScript, checked against Python in CI |
 | `docs/model_card.md` | Model card and validation summary |
 
@@ -69,9 +74,11 @@ python -m crx.cli all --data ~/data/credit-retail      # R 4.4 with scorecard, s
 pytest -v                                              # Python, and the JavaScript against Python (Node 18+)
 Rscript -e 'testthat::test_dir("R/tests")'
 uvicorn crx.api:app --port 8000
+docker build -t retail-credit-risk-api . && docker run --rm -p 8000:8000 retail-credit-risk-api
 ```
 
-CI runs 24 Python tests (with the JavaScript parity checks) and 4 R tests on every push.
+CI runs 29 Python tests (with the JavaScript parity checks), 4 R tests, and builds the Docker image and
+calls the API inside it, on every push.
 
 ## Limits
 

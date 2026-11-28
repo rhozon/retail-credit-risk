@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 
-ODBL = ("Contains information from Banco Central do Brasil (SGS, Focus), made available under the Open "
+ODBL = ("Contains information from Banco Central do Brasil (SGS, Focus, SCR.data), made available under the Open "
         "Database License (ODbL). New York Fed Consumer Credit Panel / Equifax. FRED, Federal Reserve Bank of "
         "St. Louis. UCI Machine Learning Repository and Zenodo data under CC BY 4.0.")
 
@@ -27,6 +27,7 @@ def build(res: Path, path: Path) -> dict:
     a, r, b, s, m, p, mo = (j("application.json"), j("reject.json"), j("behaviour.json"), j("survival_lgd.json"),
                             j("macro.json"), j("portfolio.json"), j("monitor.json"))
     model = j("scorecard_model.json")
+    sc_data = j("scr.json") if (res / "scr.json").exists() else None
     sc_r = j("scorecard_r.json")
     import csv
     with open(res / "scorecard_bins.csv", encoding="utf-8") as f:
@@ -53,6 +54,7 @@ def build(res: Path, path: Path) -> dict:
         "macro": m,
         "portfolio": p,
         "monitor": mo,
+        "scr": sc_data,
     }
     out["survival"]["coef"] = {k: v for k, v in s["coef"].items() if not k.startswith("naics")}
     out = clean(out)

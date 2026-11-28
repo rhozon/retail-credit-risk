@@ -11,7 +11,7 @@ lang: pt-BR
 # Risco de Crédito de Varejo: Escore, Perda Esperada e Capital
 
 <p style="font-family:'IBM Plex Mono',monospace; font-size:.8rem; letter-spacing:.02em;">
-Scorecard WoE · Gradient boosting monotônico · Teste de DeLong · Inferência de rejeitados · Cadeia de Markov · Sobrevivência e riscos concorrentes · Regressão beta · IFRS 9 / CMN 4.966 · IRB de Basileia · PSI · R · Python · JavaScript · 28 testes
+Scorecard WoE · Gradient boosting monotônico · Teste de DeLong · Inferência de rejeitados · Cadeia de Markov · Sobrevivência e riscos concorrentes · Regressão beta · IFRS 9 / CMN 4.966 · IRB de Basileia · PSI · SCR.data · Docker · R · Python · JavaScript · 33 testes
 </p>
 :::
 
@@ -47,6 +47,9 @@ Todos públicos, baixados por um script sem conta:
   dos EUA). Basileia trata empréstimos pequenos a empresas pequenas como "outros varejo".
 * **Brasil:** inadimplência de 90+ dias por produto, Selic, IPCA e desocupação das séries do SGS do Banco
   Central, e a pesquisa Focus de 19 de novembro de 2026 para 2027.
+* **O sistema de crédito brasileiro:** o SCR.data, todas as operações de crédito informadas ao Banco Central
+  acima do piso de identificação, agregadas por mês de julho de 2012 a setembro de 2026 (171 arquivos, ODbL),
+  por tipo de instituição, produto, faixa de renda e estado.
 * **Estados Unidos:** perda líquida de cartão (FRED) e o fluxo de saldos de cartão para atraso de 90+ dias
   (Household Debt and Credit Report do Fed de Nova York).
 
@@ -60,7 +63,8 @@ por contrato. Cada fonte faz o que seus dados permitem, e a página diz o que fa
 Mova o corte e o custo de um mau pagador; compare o scorecard e o desafiante num cliente exemplo; veja o
 que cada método de inferência de rejeitados erra; escolha o limiar de aumento significativo do risco de
 crédito e o peso de cada cenário e acompanhe a provisão por estágio; calcule o capital para qualquer PD e
-LGD; dê um choque na Selic e leia a provisão, o capital e o monitoramento mensal.
+LGD; dê um choque na Selic e leia a provisão, o capital e o monitoramento mensal; e veja onde está o
+crédito às famílias no Brasil, por produto, instituição, renda e estado.
 
 ```{=html}
 <link rel="stylesheet" href="../../assets/case21/sim.css?v=1">
@@ -136,9 +140,18 @@ partir dos valores de hoje; a mudança no log-odds vira uma razão de risco sobr
 para o rotativo qualificado e de 0,03 a 0,16 para outros varejo, contra os 75% do padronizado, com PD no
 ponto do ciclo e de ciclo inteiro.
 
+**O sistema brasileiro como referência.** Cada arquivo do SCR.data é lido no DuckDB com uma única consulta
+SQL que agrupa as operações de pessoas físicas em produtos (cartão, crédito pessoal não consignado e
+consignado, veículos, habitacional, cheque especial, rural e outros) e soma as medidas do Banco Central por
+produto, tipo de instituição, faixa de renda e estado. A inadimplência segue a definição do Banco Central: o
+saldo inteiro das operações com alguma parcela em atraso acima de 90 dias, sobre a carteira. Duas quebras vêm
+da metodologia: até maio de 2016 só entram operações acima de R$ 1.000, depois acima de R$ 200; a partir de
+2025, ativo problemático é só o que a instituição classifica assim pela Resolução CMN 4.966.
+
 **Monitoramento e uso.** Um relatório mensal do índice de estabilidade populacional do escore e de cada
 variável, e da taxa de mau observada contra a prevista, com semáforos; uma API de escore que devolve a PD,
-os pontos, a faixa e três motivos; e um cartão do modelo no espírito da orientação revisada de risco de
+os pontos, a faixa e três motivos, numa imagem Docker enxuta que o CI constrói e chama a cada push; e um
+cartão do modelo no espírito da orientação revisada de risco de
 modelo das agências americanas (SR 26-2, abril de 2026, que substituiu a SR 11-7).
 :::
 
@@ -203,6 +216,17 @@ não consignado (p < 0,01). A desocupação sai negativa ou nula em todos os pro
 de 12 meses: a parcela 90+ é um estoque, movida por baixas e pelo aperto dos credores quando o emprego cai.
 Ela fica fora dos cenários, e o app tem um ajuste gerencial para o que o modelo não vê.
 
+**O crédito às famílias brasileiras está no pior ponto da série.** Em setembro de 2026 as pessoas físicas
+devem R$ 4,79 trilhões no SCR; 6,17% disso está inadimplente, logo abaixo do pico da série em agosto de 2026
+(6,19%) e mais que o dobro do mínimo de 2,85% em dezembro de 2020, e 9,53% é ativo problemático. O cartão (R$ 758 bi) está em
+10,85%, contra 4,40% em abril de 2021; o crédito pessoal não consignado em 11,81%; o consignado em 3,94%; o
+habitacional em 1,46%. As financeiras têm 15,1% de inadimplência e as fintechs 23,1%, contra 5,6% nos bancos e
+5,5% nas cooperativas. No cartão, a inadimplência é de 14,4% para quem ganha até um salário mínimo e de 3,9%
+acima de vinte; cinco anos antes era de 8,0% e 1,2%: a diferença por renda ficou, o nível subiu. Entre os
+estados vai de 10,9% no Tocantins a 4,6% em Santa Catarina. A série do crédito pessoal não consignado no
+SCR.data acompanha a série do SGS usada no modelo satélite (correlação de 0,95 em 171 meses), então os
+cenários partem do nível certo: um pico.
+
 **A provisão se move com a PD antes de se mover com os estágios.** Na carteira de cartão (exposição de
 NT$ 2,38 bi, com o limite não usado convertido a 0,24), a provisão base é de NT$ 217,0 mi (9,1%): o estágio 1
 tem 23.182 contas e NT$ 99,4 mi; o estágio 2, 6.355 contas e NT$ 97,2 mi; o estágio 3, 463 contas e
@@ -261,16 +285,17 @@ python -I tools/fetch_data.py ~/data/credit-retail/raw --scr   # dados públicos
 python -m crx.cli all --data ~/data/credit-retail
 pytest -v                                                      # Python, e o JavaScript da página contra ele
 Rscript -e 'testthat::test_dir("R/tests")'
-uvicorn crx.api:app --port 8000                                # POST /score
+docker build -t retail-credit-risk-api . && docker run --rm -p 8000:8000 retail-credit-risk-api   # POST /score
 ```
 
-São **28 testes** (24 em Python, 4 em R) e o CI roda todos a cada push.
+São **33 testes** (29 em Python, 4 em R). O CI roda todos a cada push, constrói a imagem Docker e chama a API
+dentro dela.
 :::
 
 ::: {.rh-section}
 ## Referências
 
-Dados: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS e Focus (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulação: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
+Dados: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS, Focus e SCR.data (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulação: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
 
 - Ariza-Garzón, M. J., Sanz-Guerrero, M., Arroyo Gallardo, J. and Lending Club (2024). Lending Club loan dataset for granting models. *Universidad Complutense de Madrid*. [doi:10.5281/zenodo.11295916](https://doi.org/10.5281/zenodo.11295916)
 - Baesens, B., Van Gestel, T., Viaene, S., Stepanova, M., Suykens, J. and Vanthienen, J. (2003). Benchmarking state-of-the-art classification algorithms for credit scoring. *Journal of the Operational Research Society*, 54(6), 627-635. [doi:10.1057/palgrave.jors.2601545](https://doi.org/10.1057/palgrave.jors.2601545)

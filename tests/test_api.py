@@ -31,3 +31,16 @@ def test_endpoint_validates_and_scores(tmp_path, monkeypatch):
     r = c.post("/score", json={"fico_n": 750, "dti_n": 10, "revenue": 80000, "loan_amnt": 5000, "purpose": "car"})
     assert r.status_code == 200 and r.json()["points"] == 500 + 25 + 10 + 3 + 4 + 2
     assert c.post("/score", json={"fico_n": 100, "dti_n": 10, "revenue": 1, "loan_amnt": 1}).status_code == 422
+
+
+def test_published_model_scores_an_applicant():
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "results" / "scorecard_model.json"
+    if not p.exists():
+        pytest.skip("model not built")
+    m = api.load(p)
+    good = api.score(m, {"fico_n": 780, "dti_n": 8, "revenue": 120000, "loan_amnt": 8000, "purpose": "car"})
+    bad = api.score(m, {"fico_n": 662, "dti_n": 35, "revenue": 30000, "loan_amnt": 35000, "purpose": "small_business"})
+    assert 0 < good["pd"] < bad["pd"] < 1
+    assert good["points"] > bad["points"] and len(bad["reasons"]) == 3
+    assert good["approve"] and not bad["approve"]

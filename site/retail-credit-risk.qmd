@@ -10,7 +10,7 @@ toc: false
 # Retail Credit Risk: Scorecards, Expected Credit Loss and Capital
 
 <p style="font-family:'IBM Plex Mono',monospace; font-size:.8rem; letter-spacing:.02em;">
-WoE scorecard · Monotonic gradient boosting · DeLong test · Reject inference · Markov chain · Survival and competing risks · Beta regression · IFRS 9 / CMN 4,966 · Basel IRB · PSI · R · Python · JavaScript · 28 tests
+WoE scorecard · Monotonic gradient boosting · DeLong test · Reject inference · Markov chain · Survival and competing risks · Beta regression · IFRS 9 / CMN 4,966 · Basel IRB · PSI · SCR.data · Docker · R · Python · JavaScript · 33 tests
 </p>
 :::
 
@@ -46,6 +46,9 @@ All public, downloaded by a script with no account:
   small loans to small firms as "other retail".
 * **Brazil:** 90+ days delinquency by product, Selic, IPCA and unemployment from the Banco Central SGS
   series, and the Focus survey of 19 November 2026 for 2027.
+* **The Brazilian credit system:** SCR.data, every credit operation reported to the Banco Central above the
+  reporting floor, aggregated by month from July 2012 to September 2026 (171 files, ODbL), by type of
+  institution, product, income band and state.
 * **United States:** card charge-off rates (FRED) and the flow of card balances into 90+ days
   delinquency (New York Fed Household Debt and Credit Report).
 
@@ -59,7 +62,8 @@ contract. Each source does what its data allow, and the page says what each one 
 Move the cut-off and the cost of a bad loan; compare the scorecard and the challenger on an example
 applicant; see what each reject inference method gets wrong; set the threshold of a significant increase
 in credit risk and the weight of each scenario and watch the provision by stage; find the capital for any
-PD and LGD; shock the Selic rate and read the provision, the capital and the monthly monitoring.
+PD and LGD; shock the Selic rate and read the provision, the capital and the monthly monitoring; and see
+where Brazilian household credit stands, by product, institution, income and state.
 
 ```{=html}
 <link rel="stylesheet" href="../assets/case21/sim.css?v=1">
@@ -136,9 +140,18 @@ the Focus survey for 2027; adverse: Selic +3 p.p. and IPCA +2 p.p.; optimistic: 
 qualifying revolving exposures and 0.03 to 0.16 for other retail, against the standardised 75%, with PDs
 at the point of the cycle and through the cycle.
 
+**The Brazilian system as the reference.** Each SCR.data file is read in DuckDB with one SQL query that
+groups household operations into products (cards, non-payroll and payroll personal loans, vehicles,
+housing, overdraft, rural, other) and sums the Banco Central's measures by product, type of institution,
+income band and state. Delinquency follows the Banco Central's definition: the whole balance of operations
+with an instalment more than 90 days late, over the portfolio. Two breaks come from the methodology: up to
+May 2016 only operations above R$ 1,000 are reported, then above R$ 200; from 2025 problem assets are only
+those the institution classifies as such under CMN Resolution 4,966.
+
 **Monitoring and serving.** A monthly report of the population stability index of the score and of each
 input, and of observed against predicted bad rate, with traffic lights; a scoring API that returns the
-PD, the points, the band and three reasons; and a model card in the spirit of the US agencies' revised
+PD, the points, the band and three reasons, in a slim Docker image that CI builds and calls on every push;
+and a model card in the spirit of the US agencies' revised
 model risk guidance (SR 26-2, April 2026, which replaced SR 11-7).
 :::
 
@@ -203,6 +216,17 @@ personal loans (p < 0.01). Unemployment comes out negative or nil for every prod
 are lost. It is left out of the scenarios, and the app has a management overlay for what the model
 cannot see.
 
+**Brazilian household credit is at the worst point of the series.** In September 2026 households owe
+R$ 4.79 trillion in the SCR; 6.17% of it is in delinquency, a hair below the series high of August 2026
+(6.19%) and more than twice the low of 2.85% in December 2020, and 9.53% is a problem asset. Cards (R$ 758 bn) run at 10.85%, up
+from 4.40% in April 2021; non-payroll personal loans at 11.81%; payroll loans at 3.94%; housing at 1.46%.
+Finance companies carry 15.1% delinquency and fintechs 23.1%, against 5.6% at banks and 5.5% at credit
+unions. Card delinquency is 14.4% for clients earning up to one minimum wage and 3.9% above twenty; five
+years earlier it was 8.0% and 1.2%: the gradient by income stayed, the level rose. By state it ranges from
+10.9% in Tocantins to 4.6% in Santa Catarina. The SCR.data series for non-payroll personal loans tracks the
+SGS series of the satellite model (correlation 0.95 over 171 months), so the scenarios start from the
+right level: a peak.
+
 **The provision moves with PD before it moves with stages.** On the card book (exposure NT$ 2.38 bn,
 with an undrawn limit converted at 0.24), the base provision is NT$ 217.0 m (9.1%): stage 1 holds 23,182
 accounts and NT$ 99.4 m; stage 2 holds 6,355 accounts and NT$ 97.2 m; stage 3, 463 accounts and NT$ 20.3 m.
@@ -260,16 +284,17 @@ python -I tools/fetch_data.py ~/data/credit-retail/raw --scr   # public data, no
 python -m crx.cli all --data ~/data/credit-retail
 pytest -v                                                      # Python, and the page's JavaScript against it
 Rscript -e 'testthat::test_dir("R/tests")'
-uvicorn crx.api:app --port 8000                                # POST /score
+docker build -t retail-credit-risk-api . && docker run --rm -p 8000:8000 retail-credit-risk-api   # POST /score
 ```
 
-The suite has **28 tests** (24 in Python, 4 in R) and CI runs them on every push.
+The suite has **33 tests** (29 in Python, 4 in R). CI runs them on every push, builds the Docker image and
+calls the API inside it.
 :::
 
 ::: {.rh-section}
 ## References
 
-Data: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS and Focus (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulation: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
+Data: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS, Focus and SCR.data (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulation: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
 
 - Ariza-Garzón, M. J., Sanz-Guerrero, M., Arroyo Gallardo, J. and Lending Club (2024). Lending Club loan dataset for granting models. *Universidad Complutense de Madrid*. [doi:10.5281/zenodo.11295916](https://doi.org/10.5281/zenodo.11295916)
 - Baesens, B., Van Gestel, T., Viaene, S., Stepanova, M., Suykens, J. and Vanthienen, J. (2003). Benchmarking state-of-the-art classification algorithms for credit scoring. *Journal of the Operational Research Society*, 54(6), 627-635. [doi:10.1057/palgrave.jors.2601545](https://doi.org/10.1057/palgrave.jors.2601545)

@@ -19,6 +19,23 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -v
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t retail-credit-risk-api .
+      - run: docker run -d --name api -p 8000:8000 retail-credit-risk-api
+      - name: Smoke test of the scoring API in the container
+        run: |
+          for i in $(seq 1 30); do curl -fs localhost:8000/health && break; sleep 1; done
+          curl -fs -X POST localhost:8000/score -H "Content-Type: application/json" \
+            -d '{"fico_n": 690, "dti_n": 22, "revenue": 52000, "loan_amnt": 18000, "purpose": "debt_consolidation"}' | tee out.json
+          python3 -c "import json; d = json.load(open('out.json')); assert 0 < d['pd'] < 1 and len(d['reasons']) == 3 and d['band'] in 'ABCDE', d"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/score -H "Content-Type: application/json" -d '{"fico_n": 100}')
+          test "$code" = "422"
+      - if: always()
+        run: docker logs api
+
   r:
     runs-on: ubuntu-latest
     steps:
