@@ -1,0 +1,96 @@
+{
+ "base_points": 536,
+ "variables": {
+  "fico_n": {
+   "kind": "numeric",
+   "breaks": [
+    675.0,
+    685.0,
+    710.0,
+    755.0
+   ],
+   "points": [
+    -10,
+    -6,
+    -1,
+    9,
+    27
+   ],
+   "best": 27
+  },
+  "dti_n": {
+   "kind": "numeric",
+   "breaks": [
+    9.0,
+    16.5,
+    24.5
+   ],
+   "points": [
+    5,
+    2,
+    -2,
+    -4
+   ],
+   "best": 5
+  },
+  "revenue": {
+   "kind": "numeric",
+   "breaks": [
+    50000.0,
+    80000.0,
+    100000.0
+   ],
+   "points": [
+    -8,
+    -1,
+    8,
+    14
+   ],
+   "best": 14
+  },
+  "purpose": {
+   "kind": "categorical",
+   "points": {
+    "car": 10,
+    "major_purchase": 10,
+    "wedding": 6,
+    "credit_card": 6,
+    "home_improvement": 6,
+    "vacation": -2,
+    "house": -2,
+    "debt_consolidation": -2,
+    "moving": -2,
+    "medical": -2,
+    "other": -9,
+    "renewable_energy": -9,
+    "educational": -9,
+    "small_business": -9
+   },
+   "unseen": -9,
+   "best": 10
+  },
+  "loan_amnt": {
+   "kind": "numeric",
+   "breaks": [
+    15500.0,
+    25500.0
+   ],
+   "points": [
+    6,
+    -8,
+    -16
+   ],
+   "best": 6
+  }
+ },
+ "cut": 0.20499999999999996,
+ "platt": {
+  "a": 17.291765015285282,
+  "b": -0.035186556015972176
+ },
+ "scaling": {
+  "pdo": 20.0,
+  "points": 600.0,
+  "odds": 50.0
+ }
+}

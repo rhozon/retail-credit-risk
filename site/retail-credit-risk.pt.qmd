@@ -1,0 +1,303 @@
+---
+title: ""
+pagetitle: "Risco de Crédito de Varejo: Escore, Perda Esperada e Capital — Estudo de Caso"
+description: "Um scorecard de concessão em R contra um desafiante de gradient boosting monotônico, inferência de rejeitados com verdade conhecida, escore comportamental e atraso, PD de vida inteira e LGD, perda esperada em três estágios com cenários macro brasileiros, capital IRB de Basileia e monitoramento, em dados públicos, com um app que roda no navegador."
+toc: false
+lang: pt-BR
+---
+
+::: {.rh-section}
+<div class="rh-kicker">Estudo de Caso 21 · No ar, 28 de novembro de 2026</div>
+# Risco de Crédito de Varejo: Escore, Perda Esperada e Capital
+
+<p style="font-family:'IBM Plex Mono',monospace; font-size:.8rem; letter-spacing:.02em;">
+Scorecard WoE · Gradient boosting monotônico · Teste de DeLong · Inferência de rejeitados · Cadeia de Markov · Sobrevivência e riscos concorrentes · Regressão beta · IFRS 9 / CMN 4.966 · IRB de Basileia · PSI · R · Python · JavaScript · 28 testes
+</p>
+:::
+
+::: {.rh-section}
+## A pergunta de negócio
+
+Um banco, uma fintech, uma cooperativa ou um varejista com crediário fazem as mesmas perguntas sobre a
+carteira de varejo. Quem aprovar, e um modelo de machine learning vale o que custa para explicar? O que
+teriam feito os clientes que recusamos? Quanto provisionar agora que a provisão segue a perda esperada
+(IFRS 9; no Brasil, a Resolução CMN 4.966, cujo capítulo de perda esperada vale desde 1º de janeiro de 2025)
+e não faixas de atraso? Quanto capital a carteira consome, e o que acontece com os dois numa recessão? E
+como saber, mês a mês, que o modelo continua funcionando?
+
+Este caso responde a cada uma delas com dados públicos, em R e Python, com os testes que um validador de
+modelos pede. Ele mostra o método; não é a provisão nem o capital de nenhuma instituição e não afirma
+conformidade regulatória. O lado corporativo do risco de crédito está no
+[caso de alerta antecipado de crédito corporativo](credit-early-warning.html).
+:::
+
+::: {.rh-section}
+## Os dados
+
+Todos públicos, baixados por um script sem conta:
+
+* **Empréstimo pessoal:** 1.347.681 empréstimos da Lending Club emitidos de 2007 a 2018, com a situação
+  final, preparados para modelos de concessão por Ariza-Garzón e coautores (Zenodo, CC BY 4.0 conforme
+  declarado por eles, a partir de uma cópia pública dos dados da Lending Club). Não tem nota, taxa de juros
+  nem prazo, então nada vaza do preço que o próprio credor cobrou.
+* **Cartão de crédito:** 30.000 contas de cartão de Taiwan com seis meses de limite, faturas, pagamentos e
+  atraso, de abril a setembro de 2005, e o default no mês seguinte (Yeh e Lien, UCI, CC BY 4.0).
+* **Empréstimo a pequenas empresas:** 687.375 empréstimos a prazo do programa SBA 7(a) de até US$ 1 milhão,
+  aprovados nos anos fiscais de 2000 a 2019, com data e valor de cada baixa (Small Business Administration
+  dos EUA). Basileia trata empréstimos pequenos a empresas pequenas como "outros varejo".
+* **Brasil:** inadimplência de 90+ dias por produto, Selic, IPCA e desocupação das séries do SGS do Banco
+  Central, e a pesquisa Focus de 19 de novembro de 2026 para 2027.
+* **Estados Unidos:** perda líquida de cartão (FRED) e o fluxo de saldos de cartão para atraso de 90+ dias
+  (Household Debt and Credit Report do Fed de Nova York).
+
+Nenhuma base pública sem conta traz empréstimos de pessoas físicas brasileiras com default e recuperação
+por contrato. Cada fonte faz o que seus dados permitem, e a página diz o que falta em cada uma.
+:::
+
+::: {.rh-section}
+## Experimente
+
+Mova o corte e o custo de um mau pagador; compare o scorecard e o desafiante num cliente exemplo; veja o
+que cada método de inferência de rejeitados erra; escolha o limiar de aumento significativo do risco de
+crédito e o peso de cada cenário e acompanhe a provisão por estágio; calcule o capital para qualquer PD e
+LGD; dê um choque na Selic e leia a provisão, o capital e o monitoramento mensal.
+
+```{=html}
+<link rel="stylesheet" href="../../assets/case21/sim.css?v=1">
+<div id="crr-app" data-src="../../assets/case21/data.json?v=1"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="../../assets/case21/core.js?v=1"></script>
+<script src="../../assets/case21/sim.js?v=1"></script>
+```
+:::
+
+::: {.rh-section}
+## Método, e por que este
+
+**Fora do tempo, sempre.** Os empréstimos da Lending Club emitidos de 2007 a 2013 treinam os modelos
+(230.702 empréstimos, 15,6% de maus); 2014 recalibra e fixa o corte (223.102, 18,4%); 2015-2016 é o teste
+(668.600, 21,5%). Os empréstimos de 2017-2018 que ainda corriam não estão na fonte, então esses anos só
+entram no relatório de estabilidade.
+
+**Um scorecard em R como campeão.** Binagem ótima, peso de evidência e valor de informação (pacote
+`scorecard`), variáveis mantidas com valor de informação de 0,02 ou mais, regressão logística e pontos:
+600 pontos na chance de 50 para 1 e 20 pontos para dobrar a chance (Hand e Henley, 1997; Siddiqi, 2017;
+Thomas, Crook e Edelman, 2017). O Python recalcula o peso de evidência nas mesmas faixas e bate com o R
+até 5 × 10⁻¹⁶.
+
+**Gradient boosting como desafiante, com a mesma régua.** LightGBM obrigado a ser monotônico onde o sinal
+não deixa dúvida (a PD cai com o FICO e a renda, sobe com a dívida e o valor), recalibrado em 2014. A
+discriminação é comparada com o teste de DeLong (DeLong, DeLong e Clarke-Pearson, 1988) e intervalos por
+bootstrap; a calibração com os testes de Hosmer-Lemeshow (Hosmer e Lemeshow, 1980), Spiegelhalter (1986),
+binomial e de Jeffreys; o valor em dinheiro como em Blöchlinger e Leippold (2006): o corte de maior lucro
+em 2014, aplicado sem mudança ao teste. Os motivos da recusa vêm dos pontos perdidos (scorecard) e do SHAP
+(Lundberg et al., 2020).
+
+**Inferência de rejeitados com verdade conhecida.** Todo empréstimo da Lending Club foi aprovado, então o
+desfecho de um proponente recusado pode ser conhecido, como em Crook e Banasik (2004): um escore antigo
+treinado em 2007-2012 recusa os 30% de maior risco das propostas de 2013 e 2014, com exceções ao acaso. O
+modelo novo é feito com os aprovados de 2013 por cada método (ignorar os rejeitados, aumento por pesos,
+parcelamento, aumento difuso e um probit bivariado com seleção amostral, Van de Ven e Van Praag, 1981;
+Banasik e Crook, 2007) e julgado em 2014, recusados incluídos.
+
+**Comportamento e atraso.** Na carteira de cartão: um escore comportamental feito só com o uso da conta,
+uma cadeia de Markov mensal entre faixas de atraso (em dia, um a dois meses, três meses ou mais) e a
+parte do limite não usado que é sacada antes do default (o fator de conversão de crédito). Sexo, idade e
+estado civil nunca entram num modelo; servem só para conferir aprovação e erro por grupo (Fuster et al.,
+2022).
+
+**PD de vida inteira.** Nos empréstimos do SBA: um modelo de risco em tempo discreto, uma logística para
+cada trimestre de vida do empréstimo com a inadimplência do consumidor americano como variável macro
+(Bellotti e Crook, 2009), treinado nos anos fiscais de 2000 a 2009 e julgado em 2010-2014; um modelo de Cox
+(Cox, 1972) e a incidência acumulada de baixa com a quitação antecipada como risco concorrente (Fine e
+Gray, 1999), em R, como comparados para crédito por Dirick, Claeskens e Baesens (2017).
+
+**LGD e EAD.** O arquivo do SBA traz o saldo baixado, depois da venda das garantias, mas não o saldo no
+default, que vem anos antes, nem as recuperações depois da baixa. Por isso a LGD aparece como limites, e é
+modelada pela média por segmento, por regressão beta (Ferrari e Cribari-Neto, 2004, com o ajuste de
+Smithson e Verkuilen, 2006) e por um modelo em duas partes, fora do tempo (Loterman et al., 2012), com os
+anos de recessão à parte (Calabrese, 2014). A LGD de cartão vem agregada: a perda líquida de cartão nos EUA
+sobre o fluxo de saldos para 90+ dias.
+
+**Perda esperada em três estágios.** Estágio 1: perdas de defaults nos próximos 12 meses; estágio 2: no
+restante da vida, descontadas pela taxa efetiva; estágio 3, atraso acima de 90 dias: LGD × EAD, nunca abaixo
+do piso do Anexo I da Resolução BCB 352 para a carteira C5 (crédito pessoal e rotativo sem garantia), 50% no
+primeiro mês depois do default, subindo até 100% depois de 15 meses. O aumento significativo do risco de
+crédito (artigos 37 e 38 da Resolução CMN 4.966) compara a PD de 12 meses de hoje com a da alocação original,
+o que o artigo 38 admite, com o atraso acima de 30 dias como gatilho mínimo.
+
+**Cenários com dados brasileiros.** Um modelo satélite explica o log-odds da inadimplência de 90+ dias por
+produto com a Selic (seis meses antes) e o IPCA (três meses antes), erros de Newey-West, 2011-2026, no
+espírito dos testes de estresse de cartão de Bellotti e Crook (2013). Um cenário move a Selic e o IPCA a
+partir dos valores de hoje; a mudança no log-odds vira uma razão de risco sobre cada PD. Base: a Focus para
+2027; adverso: Selic +3 p.p. e IPCA +2 p.p.; otimista: Selic -2 p.p. e IPCA -1 p.p.
+
+**Capital.** A fórmula IRB de Basileia para varejo (CRE31.14 a 31.16; Gordy, 2003), com correlação de 0,04
+para o rotativo qualificado e de 0,03 a 0,16 para outros varejo, contra os 75% do padronizado, com PD no
+ponto do ciclo e de ciclo inteiro.
+
+**Monitoramento e uso.** Um relatório mensal do índice de estabilidade populacional do escore e de cada
+variável, e da taxa de mau observada contra a prevista, com semáforos; uma API de escore que devolve a PD,
+os pontos, a faixa e três motivos; e um cartão do modelo no espírito da orientação revisada de risco de
+modelo das agências americanas (SR 26-2, abril de 2026, que substituiu a SR 11-7).
+:::
+
+::: {.rh-section}
+## Resultado
+
+**O desafiante ganha, e isso vale dinheiro.** Fora do tempo, o scorecard chega a uma AUC de 0,634 e o
+LightGBM a 0,657 (DeLong z = 46); KS de 0,193 contra 0,223 (intervalo de 95% da diferença de 0,026 a
+0,035). Dos 0,023 de diferença, 0,007 vêm de três variáveis que o scorecard descarta por baixo valor de
+informação: um scorecard com as oito chega a 0,641. Com um bom pagador valendo 1 e um mau custando 4, o
+corte escolhido em 2014 dá ao scorecard um lucro de 69.326 nos anos de teste e ao LightGBM 91.494, 32% a
+mais; aprovar todos daria prejuízo de 51.555. Os estudos comparativos acham a regressão logística difícil
+de superar por muito (Baesens et al., 2003) e os ensembles à frente nos estudos seguintes (Lessmann et al.,
+2015); aqui a diferença é pequena em AUC e grande em dinheiro, porque o dinheiro está no corte.
+
+**Nenhum dos dois está calibrado dois anos depois.** Os dois têm PD média de 18,2% contra 21,5% de maus em
+2015-2016: Hosmer-Lemeshow, Spiegelhalter e o teste de Jeffreys rejeitam em todas as faixas menos a melhor.
+A população não mudou (índice de estabilidade abaixo de 0,10 em 55 de 60 meses); o risco de default mudou.
+O relatório mensal fica vermelho na calibração a partir de abril de 2016: recalibrar, não refazer.
+
+**Os motivos da recusa diferem.** O scorecard culpa o FICO em 97% das recusas; o LightGBM divide a culpa
+entre FICO (43%), valor do empréstimo (32%) e renda (17%). Os dois concordam no primeiro motivo em 46% dos
+recusados.
+
+**A inferência de rejeitados não ajuda aqui.** Em 2014, os aprovados viraram maus 16,9% das vezes e os
+recusados 22,0%. Ignorando os rejeitados, a PD do grupo recusado é 19,5%; o aumento por pesos, o aumento
+difuso e o modelo que viu todos os desfechos dão o mesmo com diferença de até 0,15 p.p., com a mesma AUC
+(0,62). Todos ficam abaixo da verdade porque 2014 foi pior que 2013. O parcelamento soma 4,5 p.p. por
+construção. Quando a decisão depende só do que o modelo vê, a amostra de aprovados basta, o que Crook e
+Banasik (2004) encontraram. O probit bivariado com seleção não convergiu (a correlação foi para o limite,
+1): a variável de exclusão, morar de aluguel, mexe pouco na decisão.
+
+**No cartão, o atraso explica a maior parte do risco.** O escore comportamental chega a uma AUC de 0,76 em
+30% das contas separadas. Uma conta em dia passa a um ou dois meses de atraso com 6,1% de chance por mês;
+uma conta com um ou dois meses de atraso volta a ficar em dia 25,3% das vezes e chega a três meses 6,3%. A
+cadeia dá uma PD de 12 meses de 9,3% para uma conta em dia e de 24,9% para uma já atrasada. As contas que
+deram default não sacaram mais do limite antes: metade não sacou nada e o fator de conversão médio do
+limite não usado é 0,24.
+
+**Equidade, conferida fora do modelo.** Recusando os 20% de maior risco, as mulheres são aprovadas em 81,2%
+e os homens em 77,9% (razão de impacto de 1,04); as faixas de 21-29 e de 60+ anos ficam em 0,94 da faixa de
+30-44, todas acima da referência de quatro quintos. O escore superestima um pouco o default das mulheres
+(21,5% contra 20,3%) e subestima o dos homens (23,2% contra 24,8%).
+
+**A safra pesa mais que o ciclo.** Nos empréstimos do SBA, a baixa acumulada em cinco anos é de 6,5% para os
+aprovados em 2000-2004, 18,9% em 2005-2009, 3,7% em 2010-2014 e 4,4% em 2015-2019. Tratar a quitação como
+censura superestima: um menos Kaplan-Meier dá 40,6% em dez anos para 2005-2009, contra 27,1% com a quitação
+como risco concorrente. O modelo de risco ordena bem fora do tempo (AUC de 0,83 para a baixa em cinco anos),
+mas prevê de duas a quase três vezes as perdas das safras de 2010-2014: a inadimplência americana não capta
+o quanto pior foi a concessão de 2005-2009.
+
+**A perda dado o default resiste à modelagem.** Em 106.791 empréstimos baixados, a perda é de 71% do valor
+original em média (mediana de 77%), um limite inferior; o limite superior, sobre o saldo que o cronograma
+indica na data da baixa, é 97%. As baixas de 2009-2011 perderam 75% contra 69% nos outros anos; a parte do
+credor depois da garantia do SBA é 22%. Fora do tempo, nenhum modelo supera a média do treino (R² entre
+-0,022 e -0,018), em linha com Loterman et al. (2012). A LGD agregada de cartão é 0,73 (percentis 10 a 90
+de 0,59 a 0,87; 0,92 em 2009-2010).
+
+**A inadimplência brasileira segue a Selic, não a desocupação.** Um ponto a mais de Selic seis meses antes
+eleva o log-odds da inadimplência de 90+ dias em 0,076 no rotativo do cartão e em 0,035 no crédito pessoal
+não consignado (p < 0,01). A desocupação sai negativa ou nula em todos os produtos, em nível e em diferenças
+de 12 meses: a parcela 90+ é um estoque, movida por baixas e pelo aperto dos credores quando o emprego cai.
+Ela fica fora dos cenários, e o app tem um ajuste gerencial para o que o modelo não vê.
+
+**A provisão se move com a PD antes de se mover com os estágios.** Na carteira de cartão (exposição de
+NT$ 2,38 bi, com o limite não usado convertido a 0,24), a provisão base é de NT$ 217,0 mi (9,1%): o estágio 1
+tem 23.182 contas e NT$ 99,4 mi; o estágio 2, 6.355 contas e NT$ 97,2 mi; o estágio 3, 463 contas e
+NT$ 20,3 mi. Por unidade de exposição, o estágio 2 custa 4,6 vezes o estágio 1. O cenário adverso da Focus
+(razão de risco 1,19) eleva a provisão em 19,7% sem nenhuma conta mudar de estágio. Só um choque severo
+(Selic +5 p.p. e ajuste de 0,5, razão de risco 2,4) move contas: o estágio 2 quase triplica, para 18.649, e
+36% da alta vem das mudanças. Nesta carteira o gatilho de 30 dias decide o estágio 2; o critério relativo só
+acrescenta contas com limiar de 1,5 vez a PD original ou menos. Na carteira parcelada na originação
+(US$ 9,74 bi), a provisão é de 4,1% e nenhum cenário chega a dobrar a PD, o que moveria um empréstimo: o
+degrau existe, fora de vista.
+
+**O capital IRB é maior que o padronizado nestas carteiras, e se move com o ciclo.** Os pesos de risco IRB
+são de 130% no cartão e 113% no parcelado, contra 75% no padronizado: as PDs são altas. Com PD no ponto do
+ciclo brasileiro, o capital do cartão oscila entre 83% e 120% do nível de ciclo inteiro (Krüger, Rösch e
+Scheule, 2018, discutem a mesma prociclicidade). Um choque de 3 p.p. na Selic eleva a provisão do cartão em
+22,6% e o capital em 11,2%.
+:::
+
+::: {.rh-section}
+## Limites
+
+Os dados de cartão são de Taiwan em 2005, os de empréstimo pessoal de uma plataforma americana, e os
+tomadores do SBA são pequenas empresas; os dados brasileiros entram pelos cenários. O arquivo da Lending
+Club não tem prazo nem taxa, então a carteira parcelada supõe 36 meses e 13% ao ano, e a de cartão uma taxa
+efetiva de 20% e vida comportamental de 36 meses. A LGD de cartão é agregada, e a do SBA é um par de
+limites. Nas colunas de situação de Taiwan, "um mês de atraso" quase nunca aparece antes de setembro, então
+um e dois meses são juntados. O modelo satélite é uma regressão de um estoque em duas variáveis macro; um
+banco usaria os próprios fluxos de default. O caso não cobre precificação por risco, cobrança nem fraude
+(veja o [caso de detecção de fraude](fraud-detection-analytics.html)).
+:::
+
+::: {.rh-section}
+## Aplicado ao seu negócio
+
+Para uma fintech, uma cooperativa, uma financeira ou um varejista com crediário, os mesmos passos rodam na
+sua carteira: um scorecard com o motivo de cada recusa, um desafiante julgado pelo dinheiro, PD, LGD e EAD
+para os três estágios, cenários com dados do Banco Central, uma tabela de estresse e uma rotina mensal de
+monitoramento que a sua equipe consegue rodar. Começa pelo <a href="../oquant.html#packages">Diagnóstico de
+Dados &amp; IA</a> e roda no seu ambiente.
+:::
+
+::: {.rh-section}
+## Código
+
+```{=html}
+<p>
+<a class="rh-btn" href="https://github.com/rhozon/retail-credit-risk">github.com/rhozon/retail-credit-risk</a>
+</p>
+```
+
+Com Python 3.11 ou mais novo, R 4.4 e Node 18 ou mais novo:
+
+```bash
+pip install -e ".[dev,ml]"
+python -I tools/fetch_data.py ~/data/credit-retail/raw --scr   # dados públicos, sem conta
+python -m crx.cli all --data ~/data/credit-retail
+pytest -v                                                      # Python, e o JavaScript da página contra ele
+Rscript -e 'testthat::test_dir("R/tests")'
+uvicorn crx.api:app --port 8000                                # POST /score
+```
+
+São **28 testes** (24 em Python, 4 em R) e o CI roda todos a cada push.
+:::
+
+::: {.rh-section}
+## Referências
+
+Dados: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS e Focus (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulação: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
+
+- Ariza-Garzón, M. J., Sanz-Guerrero, M., Arroyo Gallardo, J. and Lending Club (2024). Lending Club loan dataset for granting models. *Universidad Complutense de Madrid*. [doi:10.5281/zenodo.11295916](https://doi.org/10.5281/zenodo.11295916)
+- Baesens, B., Van Gestel, T., Viaene, S., Stepanova, M., Suykens, J. and Vanthienen, J. (2003). Benchmarking state-of-the-art classification algorithms for credit scoring. *Journal of the Operational Research Society*, 54(6), 627-635. [doi:10.1057/palgrave.jors.2601545](https://doi.org/10.1057/palgrave.jors.2601545)
+- Banasik, J. and Crook, J. (2007). Reject inference, augmentation, and sample selection. *European Journal of Operational Research*, 183(3), 1582-1594. [doi:10.1016/j.ejor.2006.06.072](https://doi.org/10.1016/j.ejor.2006.06.072)
+- Bellotti, T. and Crook, J. (2009). Credit scoring with macroeconomic variables using survival analysis. *Journal of the Operational Research Society*, 60(12), 1699-1707. [doi:10.1057/jors.2008.130](https://doi.org/10.1057/jors.2008.130)
+- Bellotti, T. and Crook, J. (2013). Forecasting and stress testing credit card default using dynamic models. *International Journal of Forecasting*, 29(4), 563-574. [doi:10.1016/j.ijforecast.2013.04.003](https://doi.org/10.1016/j.ijforecast.2013.04.003)
+- Blöchlinger, A. and Leippold, M. (2006). Economic benefit of powerful credit scoring. *Journal of Banking & Finance*, 30(3), 851-873. [doi:10.1016/j.jbankfin.2005.07.014](https://doi.org/10.1016/j.jbankfin.2005.07.014)
+- Calabrese, R. (2014). Downturn Loss Given Default: Mixture distribution estimation. *European Journal of Operational Research*, 237(1), 271-277. [doi:10.1016/j.ejor.2014.01.043](https://doi.org/10.1016/j.ejor.2014.01.043)
+- Cox, D. R. (1972). Regression Models and Life-Tables. *Journal of the Royal Statistical Society Series B: Statistical Methodology*, 34(2), 187-202. [doi:10.1111/j.2517-6161.1972.tb00899.x](https://doi.org/10.1111/j.2517-6161.1972.tb00899.x)
+- Crook, J. and Banasik, J. (2004). Does reject inference really improve the performance of application scoring models? *Journal of Banking & Finance*, 28(4), 857-874. [doi:10.1016/j.jbankfin.2003.10.010](https://doi.org/10.1016/j.jbankfin.2003.10.010)
+- DeLong, E. R., DeLong, D. M. and Clarke-Pearson, D. L. (1988). Comparing the Areas under Two or More Correlated Receiver Operating Characteristic Curves: A Nonparametric Approach. *Biometrics*, 44(3), 837. [doi:10.2307/2531595](https://doi.org/10.2307/2531595)
+- Dirick, L., Claeskens, G. and Baesens, B. (2017). Time to default in credit scoring using survival analysis: a benchmark study. *Journal of the Operational Research Society*, 68(6), 652-665. [doi:10.1057/s41274-016-0128-9](https://doi.org/10.1057/s41274-016-0128-9)
+- Ferrari, S. and Cribari-Neto, F. (2004). Beta Regression for Modelling Rates and Proportions. *Journal of Applied Statistics*, 31(7), 799-815. [doi:10.1080/0266476042000214501](https://doi.org/10.1080/0266476042000214501)
+- Fine, J. P. and Gray, R. J. (1999). A Proportional Hazards Model for the Subdistribution of a Competing Risk. *Journal of the American Statistical Association*, 94(446), 496-509. [doi:10.1080/01621459.1999.10474144](https://doi.org/10.1080/01621459.1999.10474144)
+- Fuster, A., Goldsmith-Pinkham, P., Ramadorai, T. and Walther, A. (2022). Predictably Unequal? The Effects of Machine Learning on Credit Markets. *The Journal of Finance*, 77(1), 5-47. [doi:10.1111/jofi.13090](https://doi.org/10.1111/jofi.13090)
+- Gordy, M. B. (2003). A risk-factor model foundation for ratings-based bank capital rules. *Journal of Financial Intermediation*, 12(3), 199-232. [doi:10.1016/S1042-9573(03)00040-8](https://doi.org/10.1016/S1042-9573(03)00040-8)
+- Hand, D. J. and Henley, W. E. (1997). Statistical Classification Methods in Consumer Credit Scoring: A Review. *Journal of the Royal Statistical Society Series A: Statistics in Society*, 160(3), 523-541. [doi:10.1111/j.1467-985X.1997.00078.x](https://doi.org/10.1111/j.1467-985X.1997.00078.x)
+- Hosmer, D. W. and Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics - Theory and Methods*, 9(10), 1043-1069. [doi:10.1080/03610928008827941](https://doi.org/10.1080/03610928008827941)
+- Krüger, S., Rösch, D. and Scheule, H. (2018). The impact of loan loss provisioning on bank capital requirements. *Journal of Financial Stability*, 36, 114-129. [doi:10.1016/j.jfs.2018.02.009](https://doi.org/10.1016/j.jfs.2018.02.009)
+- Lessmann, S., Baesens, B., Seow, H. V. and Thomas, L. C. (2015). Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research. *European Journal of Operational Research*, 247(1), 124-136. [doi:10.1016/j.ejor.2015.05.030](https://doi.org/10.1016/j.ejor.2015.05.030)
+- Loterman, G., Brown, I., Martens, D., Mues, C. and Baesens, B. (2012). Benchmarking regression algorithms for loss given default modeling. *International Journal of Forecasting*, 28(1), 161-170. [doi:10.1016/j.ijforecast.2011.01.006](https://doi.org/10.1016/j.ijforecast.2011.01.006)
+- Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B. et al. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67. [doi:10.1038/s42256-019-0138-9](https://doi.org/10.1038/s42256-019-0138-9)
+- Siddiqi, N. (2017). Intelligent Credit Scoring. *Wiley*. [doi:10.1002/9781119282396](https://doi.org/10.1002/9781119282396)
+- Smithson, M. and Verkuilen, J. (2006). A better lemon squeezer? Maximum-likelihood regression with beta-distributed dependent variables. *Psychological Methods*, 11(1), 54-71. [doi:10.1037/1082-989X.11.1.54](https://doi.org/10.1037/1082-989X.11.1.54)
+- Spiegelhalter, D. J. (1986). Probabilistic prediction in patient management and clinical trials. *Statistics in Medicine*, 5(5), 421-433. [doi:10.1002/sim.4780050506](https://doi.org/10.1002/sim.4780050506)
+- Thomas, L., Crook, J. and Edelman, D. (2017). Credit Scoring and Its Applications, Second Edition. *SIAM*. [doi:10.1137/1.9781611974560](https://doi.org/10.1137/1.9781611974560)
+- Van de Ven, W. P. M. M. and Van Praag, B. M. S. (1981). The demand for deductibles in private health insurance. *Journal of Econometrics*, 17(2), 229-252. [doi:10.1016/0304-4076(81)90028-2](https://doi.org/10.1016/0304-4076(81)90028-2)
+- Yeh, I. C. (2009). Default of Credit Card Clients. *UCI Machine Learning Repository*. [doi:10.24432/C55S3H](https://doi.org/10.24432/C55S3H)
+- Yeh, I. C. and Lien, C. H. (2009). The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients. *Expert Systems with Applications*, 36(2), 2473-2480. [doi:10.1016/j.eswa.2007.12.020](https://doi.org/10.1016/j.eswa.2007.12.020)
+:::
