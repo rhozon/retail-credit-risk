@@ -154,14 +154,22 @@
 
   var D;
   root.innerHTML = '<p class="crr-note">' + T.loading + '</p>';
-  function start() { fetch(root.getAttribute('data-src')).then(function (r) { return r.json(); }).then(function (d) { D = d; build(); }); }
-  // build the app only when it comes near the screen, so it never competes with the page load
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    fetch(root.getAttribute('data-src')).then(function (r) { return r.json(); }).then(function (d) { D = d; build(); });
+  }
+  // build the app when it comes near the screen, or 3 s after the page has loaded, whichever is first,
+  // so that it never competes with the page load and still starts where visibility is not reported
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (es) {
       if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
     }, {rootMargin: '800px 0px'});
     io.observe(root);
-  } else { start(); }
+  }
+  if (document.readyState === 'complete') setTimeout(start, 3000);
+  else window.addEventListener('load', function () { setTimeout(start, 3000); });
 
   function build() {
     root.innerHTML = '';
