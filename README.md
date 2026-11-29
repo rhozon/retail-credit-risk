@@ -42,6 +42,8 @@ All public and downloaded by `tools/fetch_data.py`, with no account. Files stay 
 | [Banco Central do Brasil: SCR.data](https://dadosabertos.bcb.gov.br/dataset/scr_data), version 2 | Monthly credit by institution segment, product, income band and state, 2012-2026 | ODbL |
 | [FRED](https://fred.stlouisfed.org/) (Federal Reserve Bank of St. Louis) | Charge-off and delinquency rates on US cards and consumer loans | Public domain, cite FRED |
 | New York Fed Household Debt and Credit Report, 2026 Q3 | Flow into 90+ days delinquency by product | New York Fed Consumer Credit Panel / Equifax |
+| IBGE SIDRA, table 6381 (PNAD Contínua) | Check of the SGS unemployment series | Fonte: IBGE |
+| [South German Credit](https://doi.org/10.24432/C5X89F) (UCI 522) | 1,000 loans: end-to-end R test of the scorecard with a 5:1 cost matrix (`tests/fixtures`) | CC BY 4.0 |
 
 Personal fields in the SBA files (names, addresses) and the free text in the Lending Club file are never
 read. Sex, age and marital status never enter a model; they are used only in the fairness check.
@@ -57,6 +59,8 @@ read. Sex, age and marital status never enter a model; they are used only in the
 | `crx/behaviour.py` | Behaviour score, Markov chain, CCF, fairness |
 | `crx/survival.py`, `R/survival.R`, `R/lgd.R` | Hazard model, Cox, cumulative incidence with payoff as a competing risk, LGD models, card LGD in aggregate |
 | `crx/macro.py` | Satellite model and scenarios |
+| `sql/vintage_*.sql`, `sql/transitions_taiwan.sql`, `crx/vintage.py` | Vintage curves (SBA by months on book, Lending Club by quarter and FICO band) and arrears transitions in DuckDB SQL; the SQL Markov chain is tested against the Python one |
+| `crx/checks.py` | The card Markov chain against the New York Fed flow into 90+; SGS unemployment against IBGE SIDRA |
 | `sql/scr_month.sql`, `crx/scr.py` | SCR.data: one month at a time in DuckDB, household credit by product group, segment, income band and state |
 | `crx/ecl.py`, `crx/portfolio.py` | Stages, lifetime ECL, BCB 352 floors, scenarios, SICR sensitivity, stress |
 | `crx/irb.py`, `R/irb.R` | Basel IRB retail formula (CRE31.14-31.16) |
@@ -77,7 +81,8 @@ uvicorn crx.api:app --port 8000
 docker build -t retail-credit-risk-api . && docker run --rm -p 8000:8000 retail-credit-risk-api
 ```
 
-CI runs 29 Python tests (with the JavaScript parity checks), 4 R tests, and builds the Docker image and
+CI runs 33 Python tests (with the JavaScript parity checks), 5 R tests (one runs the scorecard end to end on
+South German Credit), and builds the Docker image and
 calls the API inside it, on every push.
 
 ## Limits

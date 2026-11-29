@@ -11,7 +11,7 @@ lang: pt-BR
 # Risco de Crédito de Varejo: Escore, Perda Esperada e Capital
 
 <p style="font-family:'IBM Plex Mono',monospace; font-size:.8rem; letter-spacing:.02em;">
-Scorecard WoE · Gradient boosting monotônico · Teste de DeLong · Inferência de rejeitados · Cadeia de Markov · Sobrevivência e riscos concorrentes · Regressão beta · IFRS 9 / CMN 4.966 · IRB de Basileia · PSI · SCR.data · Docker · R · Python · JavaScript · 33 testes
+Scorecard WoE · Gradient boosting monotônico · Teste de DeLong · Inferência de rejeitados · Cadeia de Markov · Sobrevivência e riscos concorrentes · Regressão beta · IFRS 9 / CMN 4.966 · IRB de Basileia · PSI · SCR.data · Curvas de safra em SQL · Docker · R · Python · JavaScript · 38 testes
 </p>
 :::
 
@@ -46,12 +46,15 @@ Todos públicos, baixados por um script sem conta:
   aprovados nos anos fiscais de 2000 a 2019, com data e valor de cada baixa (Small Business Administration
   dos EUA). Basileia trata empréstimos pequenos a empresas pequenas como "outros varejo".
 * **Brasil:** inadimplência de 90+ dias por produto, Selic, IPCA e desocupação das séries do SGS do Banco
-  Central, e a pesquisa Focus de 19 de novembro de 2026 para 2027.
+  Central (a desocupação conferida com a tabela 6381 do SIDRA do IBGE: idênticas em 176 meses), e a pesquisa
+  Focus de 19 de novembro de 2026 para 2027.
 * **O sistema de crédito brasileiro:** o SCR.data, todas as operações de crédito informadas ao Banco Central
   acima do piso de identificação, agregadas por mês de julho de 2012 a setembro de 2026 (171 arquivos, ODbL),
   por tipo de instituição, produto, faixa de renda e estado.
 * **Estados Unidos:** perda líquida de cartão (FRED) e o fluxo de saldos de cartão para atraso de 90+ dias
   (Household Debt and Credit Report do Fed de Nova York).
+* **Uma segunda carteira de concessão para os testes:** South German Credit (UCI, CC BY 4.0), 1.000
+  empréstimos, a versão corrigida da base German Credit.
 
 Nenhuma base pública sem conta traz empréstimos de pessoas físicas brasileiras com default e recuperação
 por contrato. Cada fonte faz o que seus dados permitem, e a página diz o que falta em cada uma.
@@ -115,6 +118,12 @@ cada trimestre de vida do empréstimo com a inadimplência do consumidor america
 (Bellotti e Crook, 2009), treinado nos anos fiscais de 2000 a 2009 e julgado em 2010-2014; um modelo de Cox
 (Cox, 1972) e a incidência acumulada de baixa com a quitação antecipada como risco concorrente (Fine e
 Gray, 1999), em R, como comparados para crédito por Dirick, Claeskens e Baesens (2017).
+
+**Safras e transições em SQL.** Três consultas no DuckDB montam as visões clássicas de safra: baixas e
+perdas acumuladas do SBA por ano de aprovação e meses de vida, a taxa de mau da Lending Club por trimestre de
+emissão e faixa de FICO, e as contagens de mudanças mensais entre faixas de atraso no cartão. A cadeia de
+Markov montada com essas contagens bate com a montada em Python, e depois é comparada com o fluxo de saldos
+de cartão americanos para 90+ dias do Fed de Nova York.
 
 **LGD e EAD.** O arquivo do SBA traz o saldo baixado, depois da venda das garantias, mas não o saldo no
 default, que vem anos antes, nem as recuperações depois da baixa. Por isso a LGD aparece como limites, e é
@@ -187,7 +196,9 @@ Banasik (2004) encontraram. O probit bivariado com seleção não convergiu (a c
 **No cartão, o atraso explica a maior parte do risco.** O escore comportamental chega a uma AUC de 0,76 em
 30% das contas separadas. Uma conta em dia passa a um ou dois meses de atraso com 6,1% de chance por mês;
 uma conta com um ou dois meses de atraso volta a ficar em dia 25,3% das vezes e chega a três meses 6,3%. A
-cadeia dá uma PD de 12 meses de 9,3% para uma conta em dia e de 24,9% para uma já atrasada. As contas que
+cadeia dá uma PD de 12 meses de 9,3% para uma conta em dia e de 24,9% para uma já atrasada. Ela leva 12,2%
+dos saldos da carteira a três meses de atraso em um ano, cerca do dobro dos 6,3% dos saldos de cartão
+americanos que foram para 90+ dias em 2005, e acima do pico americano de 11,0% no fim de 2009. As contas que
 deram default não sacaram mais do limite antes: metade não sacou nada e o fator de conversão médio do
 limite não usado é 0,24.
 
@@ -201,7 +212,11 @@ aprovados em 2000-2004, 18,9% em 2005-2009, 3,7% em 2010-2014 e 4,4% em 2015-201
 censura superestima: um menos Kaplan-Meier dá 40,6% em dez anos para 2005-2009, contra 27,1% com a quitação
 como risco concorrente. O modelo de risco ordena bem fora do tempo (AUC de 0,83 para a baixa em cinco anos),
 mas prevê de duas a quase três vezes as perdas das safras de 2010-2014: a inadimplência americana não capta
-o quanto pior foi a concessão de 2005-2009.
+o quanto pior foi a concessão de 2005-2009. As curvas de safra em SQL mostram isso mês a mês: cinco anos
+depois da aprovação, 26,2% dos empréstimos de 2007 tinham sido baixados (12,4% do valor emprestado), contra
+5,5% nos de 2010 e 3,7% nos de 2015. Na Lending Club a taxa de mau subiu em todas as faixas de FICO entre o
+início de 2014 e meados de 2016 (abaixo de 680, de 19,9% para 31,9%; 760 ou mais, de 7,3% para 10,9%), o
+desvio que o relatório de monitoramento aponta.
 
 **A perda dado o default resiste à modelagem.** Em 106.791 empréstimos baixados, a perda é de 71% do valor
 original em média (mediana de 77%), um limite inferior; o limite superior, sobre o saldo que o cronograma
@@ -288,14 +303,17 @@ Rscript -e 'testthat::test_dir("R/tests")'
 docker build -t retail-credit-risk-api . && docker run --rm -p 8000:8000 retail-credit-risk-api   # POST /score
 ```
 
-São **33 testes** (29 em Python, 4 em R). O CI roda todos a cada push, constrói a imagem Docker e chama a API
+São **38 testes** (33 em Python, 5 em R). Um dos testes em R roda o scorecard inteiro no South German
+Credit, uma carteira independente de 1.000 empréstimos, com a matriz de custo que vem com ela (um mau
+aprovado custa 5, um bom recusado custa 1): AUC de 0,78 fora da amostra, e o corte escolhido na parte de
+treino (PD de 0,19, perto do ótimo teórico de 1/6) custa 160 contra 425 aprovando todos. O CI roda todos a cada push, constrói a imagem Docker e chama a API
 dentro dela.
 :::
 
 ::: {.rh-section}
 ## Referências
 
-Dados: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS, Focus e SCR.data (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulação: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
+Dados: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); South German Credit (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS, Focus e SCR.data (ODbL); IBGE, SIDRA tabela 6381; FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulação: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
 
 - Ariza-Garzón, M. J., Sanz-Guerrero, M., Arroyo Gallardo, J. and Lending Club (2024). Lending Club loan dataset for granting models. *Universidad Complutense de Madrid*. [doi:10.5281/zenodo.11295916](https://doi.org/10.5281/zenodo.11295916)
 - Baesens, B., Van Gestel, T., Viaene, S., Stepanova, M., Suykens, J. and Vanthienen, J. (2003). Benchmarking state-of-the-art classification algorithms for credit scoring. *Journal of the Operational Research Society*, 54(6), 627-635. [doi:10.1057/palgrave.jors.2601545](https://doi.org/10.1057/palgrave.jors.2601545)
@@ -320,6 +338,7 @@ Dados: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zeno
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B. et al. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67. [doi:10.1038/s42256-019-0138-9](https://doi.org/10.1038/s42256-019-0138-9)
 - Siddiqi, N. (2017). Intelligent Credit Scoring. *Wiley*. [doi:10.1002/9781119282396](https://doi.org/10.1002/9781119282396)
 - Smithson, M. and Verkuilen, J. (2006). A better lemon squeezer? Maximum-likelihood regression with beta-distributed dependent variables. *Psychological Methods*, 11(1), 54-71. [doi:10.1037/1082-989X.11.1.54](https://doi.org/10.1037/1082-989X.11.1.54)
+- South German Credit (2019). *UCI Machine Learning Repository*. [doi:10.24432/C5X89F](https://doi.org/10.24432/C5X89F)
 - Spiegelhalter, D. J. (1986). Probabilistic prediction in patient management and clinical trials. *Statistics in Medicine*, 5(5), 421-433. [doi:10.1002/sim.4780050506](https://doi.org/10.1002/sim.4780050506)
 - Thomas, L., Crook, J. and Edelman, D. (2017). Credit Scoring and Its Applications, Second Edition. *SIAM*. [doi:10.1137/1.9781611974560](https://doi.org/10.1137/1.9781611974560)
 - Van de Ven, W. P. M. M. and Van Praag, B. M. S. (1981). The demand for deductibles in private health insurance. *Journal of Econometrics*, 17(2), 229-252. [doi:10.1016/0304-4076(81)90028-2](https://doi.org/10.1016/0304-4076(81)90028-2)

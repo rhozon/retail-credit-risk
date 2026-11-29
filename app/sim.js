@@ -33,6 +33,11 @@
     cardT: 'LGD agregada de cartão nos EUA: perda líquida sobre o fluxo para 90+ dias', ratio: 'Perda líquida / fluxo para 90+',
     mkT: 'Cadeia de Markov do cartão (mensal, abril a setembro de 2005)', mkH: ['De / para', 'Em dia', '1-2 meses', '3+ meses'],
     mkS: ['Em dia', '1-2 meses de atraso', '3+ meses (default)'],
+    vT: 'Curvas de safra do SBA (SQL): baixas acumuladas por meses desde a aprovação', vM: 'Medida', vMs: {count: 'Empréstimos baixados', loss: 'Perda sobre o valor original'},
+    lcT: 'Lending Club (SQL): taxa de mau por trimestre de emissão e faixa de FICO', quarter: 'Trimestre de emissão', badRate: 'Taxa de mau',
+    nyT: 'Cadeia de Markov contra o Fed de Nova York: saldos de cartão que chegam a 90+ dias em um ano', nyUS: 'EUA: fluxo anual para 90+ (NY Fed)', nyTW: 'Taiwan, set/2005: pela cadeia de Markov',
+    nyNote: 'A cadeia de Markov leva {f} dos saldos da carteira de Taiwan a três meses de atraso em um ano, contra {u} dos saldos de cartão nos EUA em 2005 e um pico de {m} no fim de 2009. A cadeia calculada em SQL dá a mesma matriz da calculada em Python.',
+
     book: 'Carteira', card: 'Cartão (Taiwan, 30.000 contas)', inst: 'Parcelado (Lending Club 2015-2016)', mult: 'Aumento significativo: PD de 12 meses acima de x vezes a original',
     wB: 'Peso do cenário base', wA: 'Peso do adverso', wO: 'Peso do otimista', lgd: 'LGD',
     ecl: 'Perda esperada ponderada', cov: 'Cobertura (perda / exposição)', st2: 'Contas no estágio 2', jump: 'Salto do estágio 1 para o 2',
@@ -85,6 +90,11 @@
     cardT: 'US card LGD in aggregate: net charge-offs over the flow into 90+ days', ratio: 'Net charge-offs / flow into 90+',
     mkT: 'Card Markov chain (monthly, April to September 2005)', mkH: ['From / to', 'Current', '1-2 months', '3+ months'],
     mkS: ['Current', '1-2 months late', '3+ months (default)'],
+    vT: 'SBA vintage curves (SQL): cumulative charge-offs by months since approval', vM: 'Measure', vMs: {count: 'Loans charged off', loss: 'Loss over the original amount'},
+    lcT: 'Lending Club (SQL): bad rate by quarter of issue and FICO band', quarter: 'Quarter of issue', badRate: 'Bad rate',
+    nyT: 'Markov chain against the New York Fed: card balances that reach 90+ days within a year', nyUS: 'US: annual flow into 90+ (NY Fed)', nyTW: 'Taiwan, Sep 2005: from the Markov chain',
+    nyNote: 'The Markov chain sends {f} of the Taiwan book\'s balances to three months late within a year, against {u} of US card balances in 2005 and a peak of {m} at the end of 2009. The chain computed in SQL gives the same matrix as the one in Python.',
+
     book: 'Book', card: 'Card (Taiwan, 30,000 accounts)', inst: 'Instalment (Lending Club 2015-2016)', mult: 'Significant increase: 12-month PD above x times the original',
     wB: 'Weight of the base scenario', wA: 'Weight of the adverse', wO: 'Weight of the optimistic', lgd: 'LGD',
     ecl: 'Weighted expected loss', cov: 'Coverage (loss / exposure)', st2: 'Accounts in stage 2', jump: 'Jump from stage 1 to 2',
@@ -114,7 +124,13 @@
     lights: 'Months by light', stab: 'Stability', calib: 'Calibration', green: 'green', amber: 'amber', red: 'red'
   };
 
-  function fmt(x, d) { return x == null || isNaN(x) ? 'n/a' : Number(x).toLocaleString(LOC, {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); }
+  var NF = {};   // one Intl.NumberFormat per number of decimals: building one per call is slow in some browsers
+  function fmt(x, d) {
+    if (x == null || isNaN(x)) return 'n/a';
+    d = d || 0;
+    if (!NF[d]) NF[d] = new Intl.NumberFormat(LOC, {minimumFractionDigits: d, maximumFractionDigits: d});
+    return NF[d].format(Number(x));
+  }
   function pct(x, d) { return fmt(100 * x, d == null ? 1 : d) + '%'; }
   function money(x, cur) { var a = Math.abs(x), s; s = a >= 1e9 ? fmt(x / 1e9, 2) + (PT ? ' bi' : ' bn') : a >= 1e6 ? fmt(x / 1e6, 1) + (PT ? ' mi' : ' m') : fmt(x, 0); return (cur ? cur + ' ' : '') + s; }
   function sub(s, o) { return s.replace(/\{(\w+)\}/g, function (_, k) { return o[k]; }); }
@@ -138,7 +154,14 @@
 
   var D;
   root.innerHTML = '<p class="crr-note">' + T.loading + '</p>';
-  fetch(root.getAttribute('data-src')).then(function (r) { return r.json(); }).then(function (d) { D = d; build(); });
+  function start() { fetch(root.getAttribute('data-src')).then(function (r) { return r.json(); }).then(function (d) { D = d; build(); }); }
+  // build the app only when it comes near the screen, so it never competes with the page load
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
+    }, {rootMargin: '800px 0px'});
+    io.observe(root);
+  } else { start(); }
 
   function build() {
     root.innerHTML = '';
@@ -234,7 +257,11 @@
     var vint = Object.keys(rs.cif).filter(function (k) { return / 1$/.test(k); });
     b.innerHTML = '<h4>' + T.cifT + '</h4>' + canvas('l-cif') + '<h4>' + T.ootT + '</h4>' + canvas('l-oot') +
       '<div class="crr-split"><div><h4>' + T.lgdT + '</h4>' + canvas('l-lgd') + '</div><div><h4>' + T.cardT + '</h4>' + canvas('l-card') + '</div></div>' +
-      '<h4>' + T.mkT + '</h4>' + table(T.mkH, bh.P.map(function (r, i) { return [T.mkS[i]].concat(r.map(function (x) { return pct(x, 1); })); }));
+      '<h4>' + T.mkT + '</h4>' + table(T.mkH, bh.P.map(function (r, i) { return [T.mkS[i]].concat(r.map(function (x) { return pct(x, 1); })); })) +
+      (D.checks ? '<h4>' + T.nyT + '</h4>' + canvas('l-ny') + '<p class="crr-note">' + sub(T.nyNote, {f: pct(D.checks.markov_vs_nyfed.taiwan_2005_balance_flow_12m),
+        u: pct(D.checks.markov_vs_nyfed.nyfed_cc_2005), m: pct(D.checks.markov_vs_nyfed.nyfed_cc_max)}) + '</p>' : '') +
+      (D.vintage ? '<h4>' + T.vT + '</h4><div class="crr-ctls">' + sel('l-vm', T.vM, [['count', T.vMs.count], ['loss', T.vMs.loss]]) + '</div>' + canvas('l-vin') +
+        '<h4>' + T.lcT + '</h4>' + canvas('l-lc') : '');
     chart('l-cif', {type: 'line', data: {labels: rs.cif_times, datasets: vint.map(function (k, i) {
       return {label: k.replace(/ 1$/, ''), data: rs.cif[k], borderColor: COL[i], borderWidth: 2, pointRadius: 3}; })},
       options: {scales: {x: axis(T.months), y: axis(T.cifAx, {ticks: {callback: function (v) { return pct(v, 0); }}})}}});
@@ -251,6 +278,27 @@
     chart('l-card', {type: 'line', data: {labels: cl.date.map(function (d) { return d.slice(0, 4); }), datasets: [
       {label: T.ratio, data: cl.nco.map(function (x, i) { return x / cl.flow90[i]; }), borderColor: COL[0], borderWidth: 2, pointRadius: 0}]},
       options: {plugins: {legend: {display: false}}, scales: {x: axis('', {ticks: {maxTicksLimit: 8}}), y: axis(T.ratio, {min: 0, max: 1.2})}}});
+    if (D.checks) {
+      var ny = D.checks.markov_vs_nyfed;
+      chart('l-ny', {type: 'line', data: {labels: ny.series.date.map(function (d) { return d.slice(0, 4); }), datasets: [
+        {label: T.nyUS, data: ny.series.flow, borderColor: COL[0], borderWidth: 2, pointRadius: 0},
+        {label: T.nyTW, data: ny.series.flow.map(function () { return ny.taiwan_2005_balance_flow_12m; }), borderColor: COL[1], borderDash: [6, 4], borderWidth: 2, pointRadius: 0}]},
+        options: {scales: {x: axis('', {ticks: {maxTicksLimit: 8}}), y: axis('', {min: 0, ticks: {callback: function (v) { return pct(v, 0); }}})}}});
+    }
+    if (D.vintage) {
+      var V = D.vintage, fys = ['2000', '2003', '2005', '2007', '2009', '2011', '2013', '2015', '2017', '2019'].filter(function (f) { return V.sba.count[f]; });
+      var vin = function () {
+        var k = $('l-vm').value;
+        chart('l-vin', {type: 'line', data: {labels: V.sba.mob, datasets: fys.map(function (f, i) {
+          return {label: f, data: V.sba[k][f], borderColor: COL[i % COL.length], borderDash: i >= COL.length ? [5, 3] : [], borderWidth: f === '2007' ? 3 : 1.5, pointRadius: 0}; })},
+          options: {scales: {x: axis(T.months, {ticks: {maxTicksLimit: 10}}), y: axis(T.vMs[k], {ticks: {callback: function (v) { return pct(v, 0); }}})}}});
+      };
+      $('l-vm').addEventListener('change', vin); vin();
+      var bands = ['below 680', '680-719', '720-759', '760 and above'];
+      chart('l-lc', {type: 'line', data: {labels: V.lc.quarters.map(function (q) { return q.slice(0, 7); }), datasets: bands.map(function (bd, i) {
+        return {label: 'FICO ' + bd.replace('below', PT ? 'abaixo de' : 'below').replace('and above', PT ? 'ou mais' : 'and above'), data: V.lc.bad_rate[bd], borderColor: COL[i], borderWidth: 2, pointRadius: 0}; })},
+        options: {scales: {x: axis(T.quarter, {ticks: {maxTicksLimit: 8}}), y: axis(T.badRate, {ticks: {callback: function (v) { return pct(v, 0); }}})}}});
+    }
   }
 
   // 5. expected credit loss

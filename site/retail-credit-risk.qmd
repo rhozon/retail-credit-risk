@@ -10,7 +10,7 @@ toc: false
 # Retail Credit Risk: Scorecards, Expected Credit Loss and Capital
 
 <p style="font-family:'IBM Plex Mono',monospace; font-size:.8rem; letter-spacing:.02em;">
-WoE scorecard · Monotonic gradient boosting · DeLong test · Reject inference · Markov chain · Survival and competing risks · Beta regression · IFRS 9 / CMN 4,966 · Basel IRB · PSI · SCR.data · Docker · R · Python · JavaScript · 33 tests
+WoE scorecard · Monotonic gradient boosting · DeLong test · Reject inference · Markov chain · Survival and competing risks · Beta regression · IFRS 9 / CMN 4,966 · Basel IRB · PSI · SCR.data · Vintage curves in SQL · Docker · R · Python · JavaScript · 38 tests
 </p>
 :::
 
@@ -45,12 +45,15 @@ All public, downloaded by a script with no account:
   2000-2019, with the date and amount of every charge-off (US Small Business Administration). Basel treats
   small loans to small firms as "other retail".
 * **Brazil:** 90+ days delinquency by product, Selic, IPCA and unemployment from the Banco Central SGS
-  series, and the Focus survey of 19 November 2026 for 2027.
+  series (unemployment checked against IBGE SIDRA table 6381: identical over 176 months), and the Focus
+  survey of 19 November 2026 for 2027.
 * **The Brazilian credit system:** SCR.data, every credit operation reported to the Banco Central above the
   reporting floor, aggregated by month from July 2012 to September 2026 (171 files, ODbL), by type of
   institution, product, income band and state.
 * **United States:** card charge-off rates (FRED) and the flow of card balances into 90+ days
   delinquency (New York Fed Household Debt and Credit Report).
+* **A second application book for the tests:** South German Credit (UCI, CC BY 4.0), 1,000 loans, the
+  corrected version of the German Credit data.
 
 No public data set without an account has Brazilian household loans with defaults and recoveries by
 contract. Each source does what its data allow, and the page says what each one lacks.
@@ -114,6 +117,12 @@ consumer delinquency rate as the macro covariate (Bellotti and Crook, 2009), tra
 2000-2009 and judged on 2010-2014; a Cox model (Cox, 1972) and the cumulative incidence of charge-off with
 early payoff as a competing risk (Fine and Gray, 1999), in R, as compared for credit by Dirick, Claeskens
 and Baesens (2017).
+
+**Vintages and transitions in SQL.** Three DuckDB queries build the classic vintage views: cumulative
+SBA charge-offs and losses by year of approval and months on book, the Lending Club bad rate by quarter of
+issue and FICO band, and the counts of monthly moves between arrears buckets on the card book. The Markov
+chain built from those counts matches the one built in Python, and is then set against the New York Fed's
+flow of US card balances into 90+ days.
 
 **LGD and EAD.** The SBA file gives the balance charged off, after collateral was sold, but not the
 balance at default, which comes years earlier, nor recoveries after the charge-off. LGD is therefore
@@ -187,7 +196,9 @@ bound, 1): its exclusion restriction, renting, moves the decision too little.
 **On the card book, arrears explain most of the risk.** The behaviour score reaches an AUC of 0.76 on a
 30% hold-out. A current account falls one or two months behind with a 6.1% chance a month; an account one
 or two months late cures 25.3% of the time and reaches three months 6.3%. The chain gives a 12-month PD of
-9.3% for a current account and 24.9% for one already late. Accounts that defaulted did not draw more of
+9.3% for a current account and 24.9% for one already late. It sends 12.2% of the book's balances to three
+months late within a year, about twice the 6.3% of US card balances that flowed into 90+ days in 2005, and
+above the US peak of 11.0% at the end of 2009. Accounts that defaulted did not draw more of
 their limit beforehand: half drew nothing and the mean conversion factor of the undrawn limit is 0.24.
 
 **Fairness, checked outside the model.** Declining the riskiest 20%, women are approved at 81.2% and men at
@@ -200,7 +211,11 @@ for loans approved in 2000-2004, 18.9% for 2005-2009, 3.7% for 2010-2014 and 4.4
 payoff as censoring overstates it: one minus Kaplan-Meier gives 40.6% after ten years for 2005-2009, against
 27.1% with payoff as a competing risk. The hazard model ranks well out of time (AUC 0.83 for five-year
 charge-off) but predicts two to nearly three times the losses of the 2010-2014 vintages: the US delinquency rate does not
-capture how much worse the 2005-2009 loans were underwritten.
+capture how much worse the 2005-2009 loans were underwritten. The vintage curves in SQL show it month by
+month: five years after approval, 26.2% of the 2007 loans had been charged off (12.4% of the amount lent),
+against 5.5% for 2010 and 3.7% for 2015. On Lending Club the bad rate rose in every FICO band between early
+2014 and mid-2016 (below 680, from 19.9% to 31.9%; 760 and above, from 7.3% to 10.9%), the drift the
+monitoring report flags.
 
 **Loss given default resists modelling.** On 106,791 charged-off loans, the loss is 71% of the original
 amount on average (median 77%), a lower bound; the upper bound, over the balance the schedule implies at
@@ -287,14 +302,17 @@ Rscript -e 'testthat::test_dir("R/tests")'
 docker build -t retail-credit-risk-api . && docker run --rm -p 8000:8000 retail-credit-risk-api   # POST /score
 ```
 
-The suite has **33 tests** (29 in Python, 4 in R). CI runs them on every push, builds the Docker image and
+The suite has **38 tests** (33 in Python, 5 in R). One R test runs the whole scorecard on South German
+Credit, an independent book of 1,000 loans, with its cost matrix (a bad loan approved costs 5, a good one
+declined 1): hold-out AUC 0.78, and the cut-off chosen on the training part (a PD of 0.19, close to the
+theoretical 1/6) costs 160 against 425 approving everyone. CI runs them on every push, builds the Docker image and
 calls the API inside it.
 :::
 
 ::: {.rh-section}
 ## References
 
-Data: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS, Focus and SCR.data (ODbL); FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulation: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
+Data: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenodo, CC BY 4.0); Yeh, Default of Credit Card Clients (UCI Machine Learning Repository, CC BY 4.0); South German Credit (UCI Machine Learning Repository, CC BY 4.0); US Small Business Administration, 7(a) and 504 FOIA data; Banco Central do Brasil, SGS, Focus and SCR.data (ODbL); IBGE, SIDRA table 6381; FRED, Federal Reserve Bank of St. Louis; New York Fed Consumer Credit Panel / Equifax. Regulation: Basel Committee on Banking Supervision, Basel Framework, CRE31; Resolução CMN nº 4.966, de 25/11/2021; Resolução BCB nº 352, de 23/11/2023; Board of Governors of the Federal Reserve System, OCC and FDIC, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026).
 
 - Ariza-Garzón, M. J., Sanz-Guerrero, M., Arroyo Gallardo, J. and Lending Club (2024). Lending Club loan dataset for granting models. *Universidad Complutense de Madrid*. [doi:10.5281/zenodo.11295916](https://doi.org/10.5281/zenodo.11295916)
 - Baesens, B., Van Gestel, T., Viaene, S., Stepanova, M., Suykens, J. and Vanthienen, J. (2003). Benchmarking state-of-the-art classification algorithms for credit scoring. *Journal of the Operational Research Society*, 54(6), 627-635. [doi:10.1057/palgrave.jors.2601545](https://doi.org/10.1057/palgrave.jors.2601545)
@@ -319,6 +337,7 @@ Data: Ariza-Garzón et al., Lending Club loan dataset for granting models (Zenod
 - Lundberg, S. M., Erion, G., Chen, H., DeGrave, A., Prutkin, J. M., Nair, B. et al. (2020). From local explanations to global understanding with explainable AI for trees. *Nature Machine Intelligence*, 2(1), 56-67. [doi:10.1038/s42256-019-0138-9](https://doi.org/10.1038/s42256-019-0138-9)
 - Siddiqi, N. (2017). Intelligent Credit Scoring. *Wiley*. [doi:10.1002/9781119282396](https://doi.org/10.1002/9781119282396)
 - Smithson, M. and Verkuilen, J. (2006). A better lemon squeezer? Maximum-likelihood regression with beta-distributed dependent variables. *Psychological Methods*, 11(1), 54-71. [doi:10.1037/1082-989X.11.1.54](https://doi.org/10.1037/1082-989X.11.1.54)
+- South German Credit (2019). *UCI Machine Learning Repository*. [doi:10.24432/C5X89F](https://doi.org/10.24432/C5X89F)
 - Spiegelhalter, D. J. (1986). Probabilistic prediction in patient management and clinical trials. *Statistics in Medicine*, 5(5), 421-433. [doi:10.1002/sim.4780050506](https://doi.org/10.1002/sim.4780050506)
 - Thomas, L., Crook, J. and Edelman, D. (2017). Credit Scoring and Its Applications, Second Edition. *SIAM*. [doi:10.1137/1.9781611974560](https://doi.org/10.1137/1.9781611974560)
 - Van de Ven, W. P. M. M. and Van Praag, B. M. S. (1981). The demand for deductibles in private health insurance. *Journal of Econometrics*, 17(2), 229-252. [doi:10.1016/0304-4076(81)90028-2](https://doi.org/10.1016/0304-4076(81)90028-2)

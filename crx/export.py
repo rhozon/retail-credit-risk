@@ -28,6 +28,8 @@ def build(res: Path, path: Path) -> dict:
                             j("macro.json"), j("portfolio.json"), j("monitor.json"))
     model = j("scorecard_model.json")
     sc_data = j("scr.json") if (res / "scr.json").exists() else None
+    vin = j("vintage.json") if (res / "vintage.json").exists() else None
+    chk = j("checks.json") if (res / "checks.json").exists() else None
     sc_r = j("scorecard_r.json")
     import csv
     with open(res / "scorecard_bins.csv", encoding="utf-8") as f:
@@ -55,6 +57,8 @@ def build(res: Path, path: Path) -> dict:
         "portfolio": p,
         "monitor": mo,
         "scr": sc_data,
+        "vintage": vin,
+        "checks": chk,
     }
     out["survival"]["coef"] = {k: v for k, v in s["coef"].items() if not k.startswith("naics")}
     out = clean(out)
