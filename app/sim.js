@@ -10,7 +10,7 @@
   var COL = ['#0f766e', '#b45309', '#6d28d9', '#475569', '#be123c', '#0369a1'];
   var T = PT ? {
     tabs: ['Escore e corte', 'Campeão x desafiante', 'Rejeitados', 'PD no tempo e LGD', 'Perda esperada', 'Capital', 'Estresse e monitoramento', 'Sistema brasileiro (SCR.data)'],
-    loading: 'Carregando...',
+    loading: 'Carregando...', failed: 'Não foi possível carregar os dados. Recarregue a página para tentar de novo.', noW: 'dê peso a pelo menos um cenário',
     cut: 'Corte (aprova a partir de, em pontos)', gain: 'Lucro de um bom pagador', loss: 'Perda com um mau pagador (em lucros de um bom)',
     appr: 'Aprovados', badA: 'Taxa de mau entre aprovados', profit: 'Lucro realizado', best: 'Corte de maior lucro', pts: 'pontos',
     profT: 'Lucro realizado por corte (teste 2015-2016, 668.600 empréstimos)', profAx: 'Lucro (em lucros de um bom)', cutAx: 'Corte (pontos)',
@@ -67,7 +67,7 @@
     lights: 'Meses por semáforo', stab: 'Estabilidade', calib: 'Calibração', green: 'verde', amber: 'amarelo', red: 'vermelho'
   } : {
     tabs: ['Score and cut-off', 'Champion and challenger', 'Rejected applicants', 'PD over time and LGD', 'Expected credit loss', 'Capital', 'Stress and monitoring', 'Brazilian system (SCR.data)'],
-    loading: 'Loading...',
+    loading: 'Loading...', failed: 'The data could not be loaded. Reload the page to try again.', noW: 'give weight to at least one scenario',
     cut: 'Cut-off (approve from, in points)', gain: 'Profit on a good loan', loss: 'Loss on a bad loan (in profits of a good one)',
     appr: 'Approved', badA: 'Bad rate among approved', profit: 'Realised profit', best: 'Most profitable cut-off', pts: 'points',
     profT: 'Realised profit by cut-off (test 2015-2016, 668,600 loans)', profAx: 'Profit (in profits of a good loan)', cutAx: 'Cut-off (points)',
@@ -144,7 +144,7 @@
   function chart(id, cfg) {
     if (charts[id]) charts[id].destroy();
     cfg.options = cfg.options || {};
-    cfg.options.responsive = true; cfg.options.maintainAspectRatio = false; cfg.options.animation = false;
+    cfg.options.locale = LOC; cfg.options.responsive = true; cfg.options.maintainAspectRatio = false; cfg.options.animation = false;
     charts[id] = new Chart(document.getElementById(id), cfg);
     return charts[id];
   }
@@ -158,7 +158,8 @@
   function start() {
     if (started) return;
     started = true;
-    fetch(root.getAttribute('data-src')).then(function (r) { return r.json(); }).then(function (d) { D = d; build(); });
+    fetch(root.getAttribute('data-src')).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { D = d; build(); }, function () { root.innerHTML = '<p class="crr-note">' + T.failed + '</p>'; });
   }
   // build the app when it comes near the screen, or 3 s after the page has loaded, whichever is first,
   // so that it never competes with the page load and still starts where visibility is not reported
@@ -324,16 +325,16 @@
     }
     function upd() {
       var mult = val('e-mult'), lgd = val('e-lgd'), w = {base: val('e-wb'), adverse: val('e-wa'), optimistic: val('e-wo')};
-      var ws = w.base + w.adverse + w.optimistic || 1;
+      var ws = w.base + w.adverse + w.optimistic;
       ['e-mult', 'e-lgd', 'e-wb', 'e-wa', 'e-wo'].forEach(function (i) { $(i + '-o').textContent = fmt(val(i), 2); });
       var isCard = $('e-book').value === 'card', cur = isCard ? 'NT$' : 'US$';
       var ead = isCard ? P.card.ead_total : P.instalment.ead_total;
       var res = {}, tot = 0;
-      ['base', 'adverse', 'optimistic'].forEach(function (k) { res[k] = run(k, mult, lgd); tot += w[k] / ws * res[k].total; });
+      ['base', 'adverse', 'optimistic'].forEach(function (k) { res[k] = run(k, mult, lgd); if (ws) tot += w[k] / ws * res[k].total; });
       var rb = res.base, e1 = rb.ecl[1], e2 = rb.ecl[2];
       var ead1 = isCard ? rb.ead[1] : null, ead2 = isCard ? rb.ead[2] : null;
       var jump = isCard && ead2 ? (e2 / ead2) / (e1 / ead1) : null;
-      $('e-cards').innerHTML = card(T.ecl, money(tot, cur)) + card(T.cov, pct(tot / ead, 2), money(ead, cur)) +
+      $('e-cards').innerHTML = (ws ? card(T.ecl, money(tot, cur)) + card(T.cov, pct(tot / ead, 2), money(ead, cur)) : card(T.ecl, 'n/a', T.noW) + card(T.cov, 'n/a', T.noW)) +
         card(T.st2, fmt(rb.n[2]), pct(rb.n[2] / (rb.n[1] + rb.n[2] + (rb.n[3] || 0)))) + (jump ? card(T.jump, fmt(jump, 1) + 'x', T.jumpS) : '');
       var names = ['base', 'adverse', 'optimistic'];
       chart('e-ch', {type: 'bar', data: {labels: names.map(function (k) { return T.scn[k]; }), datasets: [1, 2, 3].filter(function (s) { return isCard || s < 3; }).map(function (s) {
